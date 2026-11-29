@@ -18,7 +18,7 @@ const LUCIEN_PASSIVES = {
   },
   nobleFortune: {
     name: '💰 富豪之道', reqChar: ['lucien'], skillTags: ['lucien_unique'], maxLv: 5,
-    desc: '每級經驗獲取 +6%、拾取範圍 +12%、精英與首領額外掉落 Seed +20%'
+    desc: '每級局內 Seed 獲取 +15%、經驗獲取 +8%'
   }
 };
 

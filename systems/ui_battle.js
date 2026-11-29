@@ -277,7 +277,9 @@ function upgradeClassicHud() {
       if (c.id === 'expBoost') player.expMult = (player.expMult || 1.0) + 0.10;
       if (c.id === 'crit') player.bonusCritRate += 0.04;
       if (c.id === 'speedUp') { player.speedMult += 0.07; player.bonusCritRate += 0.02; }
-      if (c.id === 'nobleFortune') { player.expMult = (player.expMult || 1.0) + 0.06; player.pickupRange = (player.pickupRange || 115) * 1.12; player.seedMult = (player.seedMult || 1.0) + 0.20; }
+      if (c.id === 'nobleFortune') { player.expMult = (player.expMult || 1.0) + 0.08; player.seedMult = (player.seedMult || 1.0) + 0.15; }
+      if (c.id === 'boy_head_of_family') { player.dropRateMult = (player.dropRateMult || 1.0) + 0.14; player.seedMult = (player.seedMult || 1.0) + 0.15; }
+      if (c.id === 'slapstick_pair') { player.speedMult += 0.05; player.areaMult += 0.06; }
       if (c.id === 'lucky') player.dropRateMult = (player.dropRateMult || 1.0) + 0.20;
       if (c.id === 'windBoot') player.speedMult += 0.09;
       if (c.id === 'angelWish') player.speedMult -= 0.10;
@@ -576,5 +578,5 @@ function togglePause() {
   function returnFromBattleToTown() {
     if (!gameOver) return;
     leaveBattleScene();
-    enterTownClad(true);
+    enterTownRaidia(true);
   }

@@ -32,7 +32,6 @@ function updateEnemies(dt, isSandbox, cs, spellBase, physRedMult) {
     if (e.freezeTimer > 0) e.freezeTimer -= dt; if (e.stunTimer > 0) e.stunTimer -= dt;
     if (e.statusImmuneTimer > 0) e.statusImmuneTimer -= dt;
     if (e.shockTimer > 0) e.shockTimer -= dt;      if (e.armorBreakTimer > 0) e.armorBreakTimer -= dt;
-    if (e.darkTimer > 0) e.darkTimer -= dt;
     if ((e.swordBrandTimer || 0) > 0) e.swordBrandTimer -= dt;
     if ((e.windUnbalanceTimer || 0) > 0) e.windUnbalanceTimer -= dt;
     if (e.holySealTimer > 0 && (e.holySealTimer -= dt) <= 0) { e.holySealTimer = 0; e.holySeal = 0; }
@@ -49,6 +48,18 @@ function updateEnemies(dt, isSandbox, cs, spellBase, physRedMult) {
         if (!enemies[i]) continue;
       }
     }
+    if (e.windTimer > 0) {
+      e.windTick = (e.windTick || 0) + dt;
+      if (e.windTick >= 0.5) {
+        e.windTimer = Math.max(0, e.windTimer - 0.5);
+        e.windTick = 0;
+        const wDmg = Math.max(1, Math.round(e.windDps || spellBase * 0.36));
+        damageTexts.push({ x: e.x - 10, y: e.y - e.radius - 8, txt: `🍃${wDmg}`, color: '#6ee7b7', fontSize: 12, life: 0.50 });
+        hitEnemy(i, wDmg, { element: 'wind', isDot: true, noCrit: true, hideText: true });
+        if (!enemies[i]) continue;
+      }
+    }
+
     if (e.windTimer > 0) {
       e.windTick = (e.windTick || 0) + dt;
       if (e.windTick >= 0.5) {

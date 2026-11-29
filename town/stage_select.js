@@ -7,7 +7,7 @@ let selectedDifficultyKey = 'normal';
 let stageLaunchPending = false;
 
 function openStageSelectPage() {
-    if (typeof leaveTownClad === 'function') leaveTownClad();
+    if (typeof leaveTownRaidia === 'function') leaveTownRaidia();
     const stageView = document.getElementById('stage-select-view');
     if (!stageView) return;
     stageView.style.display = 'flex';
@@ -20,7 +20,7 @@ function openStageSelectPage() {
 function closeStageSelectPage() {
     const stageView = document.getElementById('stage-select-view');
     if (stageView) stageView.style.display = 'none';
-    if (typeof enterTownClad === 'function') enterTownClad(true);
+    if (typeof enterTownRaidia === 'function') enterTownRaidia(true);
 }
 
 function selectStageCard(stageId) {

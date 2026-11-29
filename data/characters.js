@@ -66,13 +66,20 @@ const CHARACTERS = {
   },
 
   maximin: {
-    id: 'maximin', name: '麥克斯明．里伯克列', title: '叛逆的疾風劍士', color: '#a855f7', playable: false,
+    id: 'maximin', name: '麥克斯明．里伯克列', title: '叛逆的疾風劍士', color: '#a855f7', playable: true,
     defaultVariant: 'tachi',
-    equipTags: ['all', 'heavy', 'shield', 'knuckle', 'tachi', 'blade'],
+    equipTags: ['all', 'heavy', 'shield', 'knuckle', 'tachi', 'greatsword', 'blade'],
+    skillTags: ['maximin_unique', 'poison_slash', 'charge_slash', 'wind_wheel', 'renga', 'earth_slash', 'windblade', 'thunder1', 'dark_curse', 'dark_weaken'],
+    resonances: {
+      dark: { name: '🌑 毒咒蝕骨共鳴', mult: [1.30, 1.42, 1.55], desc: '同時持有【暗咒術】時啟動：劇毒狂斬引爆毒霧與暗咒追擊傷害大幅強化' },
+      lightning: { name: '⚡ 雷鳴魔劍共鳴', jumps: 3, chainMult: [0.45, 0.55, 0.65], desc: '同時持有【落雷術】時啟動：滿月斬命中【感電】敵人時向周圍竄出連鎖閃電清場' },
+      wind: { name: '🌪️ 疾風漩渦共鳴', burstMult: [0.40, 0.50, 0.60], desc: '同時持有【龍捲刃術】時啟動：氣漩飛花切割【鎌鼬】目標時引爆疾風氣爆並彈射追蹤小風刃' }
+    },
+
     variants: {
-      tachi:      { wName: '太刀',   archetype: 'S+H', initHp: 190, defaultTpl: 'w_long_1', baseStats: { S: 4, H: 4, I: 1, DEF: 1, MR: 1, DEX: 2, AGI: 1 } },
-      greatsword: { wName: '雙手劍', archetype: 'H+I', initHp: 175, defaultTpl: 'w_bld_1',  baseStats: { S: 2, H: 4, I: 2, DEF: 1, MR: 2, DEX: 2, AGI: 1 } },
-      blade:      { wName: '彎刀',   archetype: 'H',   initHp: 210, defaultTpl: 'w_bld_1',  baseStats: { S: 3, H: 5, I: 1, DEF: 1, MR: 1, DEX: 2, AGI: 1 } }
+      tachi:      { wName: '太刀',   archetype: 'S+H', initHp: 190, defaultTpl: 'w_tach_0', baseStats: { S: 4, H: 4, I: 1, DEF: 1, MR: 1, DEX: 2, AGI: 1 } },
+      greatsword: { wName: '雙手劍', archetype: 'H+I', initHp: 175, defaultTpl: 'w_gs_0',   baseStats: { S: 2, H: 4, I: 2, DEF: 1, MR: 2, DEX: 2, AGI: 1 } },
+      blade:      { wName: '彎刀',   archetype: 'H',   initHp: 210, defaultTpl: 'w_bld_0',  baseStats: { S: 3, H: 5, I: 1, DEF: 1, MR: 1, DEX: 2, AGI: 1 } }
     }
   },
 

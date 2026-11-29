@@ -32,7 +32,7 @@ function initEnemyStatus(enemy) {
   enemy.windTimer = 0; enemy.windTick = 0; enemy.windDps = 0;
   enemy.holySeal = 0; enemy.holySealTimer = 0;
   enemy.armorBreakTimer = 0;
-  enemy.darkTimer = 0; enemy.darkDps = 0;
+  enemy.darkTimer = 0; enemy.darkDps = 0; enemy.darkGen = 0; enemy.darkSpreadLeft = 0; enemy.darkSpreadCd = 0; enemy.darkImmuneTimer = 0;
   enemy.stunTimer = 0;
 }
 
@@ -117,7 +117,8 @@ function applyStatusTagsOnHit(enemy, statusTags, spellBase, stats = {}, options 
   if (!enemy || enemy.isDead || !statusTags) return;
   if ((enemy.statusImmuneTimer || 0) > 0) return; // 【碎冰處決】後 2 秒內免疫所有異常狀態疊加
   const tagList = Array.isArray(statusTags) ? statusTags : [statusTags];
-  const durMult = (stats && stats.statusDurMult) || 1.0;
+  const capriccioDurBonus = (typeof ownedPassives !== 'undefined' && ownedPassives.capriccio) ? (ownedPassives.capriccio * 0.08) : 0;
+  const durMult = ((stats && stats.statusDurMult) || 1.0) * (1 + capriccioDurBonus);
   const mrChance = (stats && stats.statusChanceBonus) || 0;
 
   for (const rawTag of tagList) {
@@ -135,13 +136,19 @@ function applyStatusTagsOnHit(enemy, statusTags, spellBase, stats = {}, options 
     } else if (tag === 'lightning') {
       enemy.shockTimer = Math.max(enemy.shockTimer || 0, BASE_STATUS_DUR * durMult);
     } else if (tag === 'wind') {
-      enemy.windTimer = Math.max(enemy.windTimer || 0, BASE_STATUS_DUR * durMult);
-      enemy.windDps = Math.max(enemy.windDps || 0, spellBase * 0.36);
+      const windSpiritLv = (typeof ownedPassives !== 'undefined' && ownedPassives.wind_spirit) ? ownedPassives.wind_spirit : 0;
+      const windSpiritExtend = windSpiritLv * 0.30;
+      const windSpiritDpsMult = 1 + windSpiritLv * 0.12;
+      enemy.windTimer = Math.max(enemy.windTimer || 0, BASE_STATUS_DUR * durMult + windSpiritExtend);
+      enemy.windDps = Math.max(enemy.windDps || 0, spellBase * 0.36 * resMult * windSpiritDpsMult);
     } else if (tag === 'holy') {
       applyHolySeal(enemy, options.sealStacks ?? (options.isMelee ? 2 : 1), durMult);
     } else if (tag === 'dark') {
       enemy.darkTimer = Math.max(enemy.darkTimer || 0, BASE_STATUS_DUR * durMult);
-      enemy.darkDps = Math.max(enemy.darkDps || 0, spellBase * 0.32 * resMult);
+      enemy.darkDps = 0;
+      enemy.darkGen = 0;
+      enemy.darkSpreadLeft = 2;
+      enemy.darkSpreadCd = 0.80;
     }
   }
 }

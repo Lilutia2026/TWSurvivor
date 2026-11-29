@@ -325,6 +325,8 @@ function getDerivedCombatStats(jinemanLevel) {
   const priestLv = (typeof ownedPassives !== 'undefined' && ownedPassives.sword_priest) || 0;
   const iceSealLv = (typeof ownedPassives !== 'undefined' && ownedPassives.ice_seal) || 0;
   const redMoonLv = (typeof ownedPassives !== 'undefined' && ownedPassives.red_moon_oath) || 0;
+  const slapstickLv = (typeof ownedPassives !== 'undefined' && ownedPassives.slapstick_pair) || 0;
+  const boyHeadLv = (typeof ownedPassives !== 'undefined' && ownedPassives.boy_head_of_family) || 0;
   const meta = (typeof saveData !== 'undefined' && saveData.metaUpgrades) ? saveData.metaUpgrades : {};
   const metaDmgMult = 1 + (meta.atk || 0) * 0.04;
   const metaHpBonus = (meta.hp || 0) * 40;
@@ -332,10 +334,10 @@ function getDerivedCombatStats(jinemanLevel) {
   const metaCdrBonus = (meta.cdr || 0) * 0.02;
   const metaCritRate = (meta.crit || 0) * 0.015;
   const metaCritDmg = (meta.crit || 0) * 0.06;
-  const metaMoveMult = 1 + (meta.move || 0) * 0.03;
+  const metaMoveMult = (1 + (meta.move || 0) * 0.03) * (1 + slapstickLv * 0.05);
   const metaPickupMult = 1 + (meta.move || 0) * 0.08;
   const metaExpBonus = (meta.exp || 0) * 0.05;
-  const metaSeedBonus = (meta.greed || 0) * 0.08;
+  const metaSeedBonus = (meta.greed || 0) * 0.08 + boyHeadLv * 0.15;
 
   const finalPhysRed = Math.max(0, Math.min(70, Math.round(physReducePct + metaDefBonus) - pCrestLv * 4 + bBodyLv * 3));
   const finalMagRed = Math.max(0, Math.min(70, Math.round(magReducePct + metaDefBonus) - pCrestLv * 3));
@@ -353,6 +355,7 @@ function getDerivedCombatStats(jinemanLevel) {
     critRate: 0.05 + dexCap * 0.001 + (st.critRate || 0) / 100 + priestLv * 0.03 + metaCritRate,
     expBonusMult: 1 + dexCap * 0.001 + metaExpBonus,
     seedBonusMult: 1 + metaSeedBonus,
+    boyDropBonus: boyHeadLv * 0.14,
     critDmg: 1.50 + agiCap * 0.006 + (st.critDmg || 0) / 100 + metaCritDmg,
     pickupRange: Math.round(115 * (1 + agiCap * 0.0015) * metaPickupMult),
     moveSpeed: Math.round((235 + (st.spd || 0)) * (1 + (st.moveSpd || 0) / 100) * metaMoveMult),
@@ -446,32 +449,11 @@ function showLobbyEquipTooltip(e, source, keyOrUid) {
   const it = source === 'equip' ? saveData.equip[keyOrUid] : saveData.bag.find(i => i && String(i.uid) === String(keyOrUid));
   if (!it || !it.identified) return;
   const r = RARITIES[it.rarity] || RARITIES.white;
-  const wTypeMap = { longsword: '長劍', blade: '彎刀', rapier: '細劍', tachi: '太刀', greatsword: '巨劍', spear: '槍', polearm: '棍', dagger: '短劍', dual_blade: '雙斧', axe: '戰斧', whip: '鞭', flail: '鏈錘', wand: '魔杖', staff: '權杖', mace: '釘錘' };
-  const tagMap = { heavy: '重鎧', robe: '法袍', ninja: '忍服', shield: '盾牌', knuckle: '指虎', crystal: '魔導手鐲' };
-  const inferredType = (it.tplId && it.tplId.startsWith('w_wand_')) ? 'wand' : ((it.tplId && it.tplId.startsWith('w_stf_')) ? 'staff' : ((it.tplId && it.tplId.startsWith('w_mace_')) ? 'mace' : null));
-  const realWType = (it.subType && it.subType !== 'weapon') ? it.subType : ((it.type && it.type !== 'weapon') ? it.type : (it.equipTag && it.equipTag !== 'all' ? it.equipTag : inferredType));
-  const typeLabel = it.slot === 'weapon' ? (wTypeMap[realWType] || '武器') : (tagMap[it.equipTag] || SLOT_NAMES[it.slot]);
-  const statMap = { S: 'STAB', H: 'HACK', I: 'INT', DEF: 'DEF', MR: 'MR', DEX: 'DEX', AGI: 'AGI' };
-  const baseLines = Object.entries(it.baseRolled || {}).map(([k, v]) => `<span style="color:#93c5fd;">${statMap[k] || k} +${it[k] || v}</span>`).join(' ｜ ');
-  const reqStatsStr = Object.entries(it.reqStats || {}).map(([k, v]) => `${statMap[k] || k}≥${v}`).join('、');
-  const maxS = it.maxSynth ?? 3, remS = Math.max(0, maxS - (it.synthCount ?? 0));
-  const elemMap = { fire: '🔥 火系元素', ice: '❄️ 冰系元素', thunder: '⚡ 雷系元素' };
-  const isWand = realWType === 'wand';
-  const dispElem = it.wandElem || (isWand ? 'fire' : null);
-  const sigSkillId = (!isWand && it.slot === 'weapon' && typeof getWeaponSignatureSkill === 'function') ? getWeaponSignatureSkill(it) : (!isWand ? it.startSkill : null);
-  const sigBadge = it.customStartSkill ? '（已改造）' : '';
-  const startSkTag = (!isWand && it.slot === 'weapon' && sigSkillId) ? `<div style="color:#38bdf8;font-size:11px;margin-top:2px;">⚔️ 初始技能：【${getSkillDisplayName(sigSkillId)}】${sigBadge}</div>` : '';
-  const elemTag = dispElem ? `<div style="color:#fde047;font-size:11px;margin-top:2px;">🔮 魔杖屬性：${elemMap[dispElem] || dispElem}</div>` : '';
-  const reqLine = `<div style="color:#94a3b8;font-size:11px;margin-top:2px;">需求：LV.${it.reqLv || 1}${reqStatsStr ? ' ｜ ' + reqStatsStr : ''} ｜ 🔨 剩餘合成：${remS}/${maxS}</div>`;
-  const affixLines = (it.affixes && it.affixes.length > 0)
-    ? `<div style="margin-top:5px;padding-top:4px;border-top:1px solid #334155;">${it.affixes.map(a => typeof a === 'object' ? `<span style="color:${a.color || '#4ade80'};">• ${a.label} +${a.val}${a.unit || ''}</span>` : `<span style="color:#4ade80;">• ${a}</span>`).join('<br>')}</div>`
-    : `<div style="margin-top:4px;color:#64748b;font-size:11px;">無額外魔法詞綴</div>`;
-    const legLine = it.legendEffect ? `<div style="margin-top:5px;padding-top:4px;border-top:1px dashed #ca8a04;color:#fde047;font-weight:bold;">${it.legendEffect.desc}</div>` : '';
-  const srcLine = it.sourceStageName ? `<div style="margin-top:4px;color:#94a3b8;font-size:11px;">📍 出處：${it.sourceStageName}</div>` : '';
   tip.style.borderColor = r.color;
-  tip.innerHTML = `<div style="font-weight:bold;color:${r.color};font-size:13px;">[${r.name}・${typeLabel}] ${it.name}</div>${reqLine}${startSkTag}${elemTag}${baseLines ? `<div style="margin-top:4px;font-weight:bold;">${baseLines}</div>` : ''}${affixLines}${legLine}${srcLine}`;
+  tip.innerHTML = typeof renderEquipTooltipHtml === 'function' ? renderEquipTooltipHtml(it) : it.name;
   tip.style.display = 'block'; moveLobbyTooltip(e);
 }
+
 function moveLobbyTooltip(e) { const tip = getLobbyTooltipEl(); tip.style.left = Math.min(window.innerWidth - 310, e.clientX + 14) + 'px'; tip.style.top = Math.min(window.innerHeight - 160, e.clientY + 14) + 'px'; }
 function hideLobbyTooltip() { const tip = document.getElementById('lobbyTooltip'); if (tip) tip.style.display = 'none'; }
 
@@ -496,9 +478,10 @@ function startBattle(stageId, diffKey, { sandbox = false, deferScene = false } =
   w.type = realWType;
 
   let sigSkill = typeof getWeaponSignatureSkill === 'function' ? getWeaponSignatureSkill(w) : w.startSkill;
-  if (!w.customStartSkill && typeof getCharWeaponStartSkill === 'function' && saveData.charId === 'boris') {
-    sigSkill = getCharWeaponStartSkill('boris', realWType);
+  if (!w.customStartSkill && typeof getCharWeaponStartSkill === 'function' && (saveData.charId === 'boris' || saveData.charId === 'maximin')) {
+    sigSkill = getCharWeaponStartSkill(saveData.charId, realWType);
   }
+
   if (saveData.charId === 'tichiel') {
     if (realWType === 'mace' && !w.customStartSkill) sigSkill = 'armorbreak';
     else if (realWType === 'staff' && !w.customStartSkill) sigSkill = 'holylight';

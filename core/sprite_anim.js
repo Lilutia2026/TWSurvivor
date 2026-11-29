@@ -32,11 +32,14 @@ const SpriteAnimManager = {
   },
   
     // 取得或預載指定角色精靈圖集
-    ensureLoaded(charId) {
+    ensureLoaded(charId, useTownPose = false) {
       if (!charId) return null;
-      if (this.cache[charId]) return this.cache[charId];
-  
-      const meta = window.CHAR_ANIM_REGISTRY[charId];
+      const base = window.CHAR_ANIM_REGISTRY[charId];
+      const town = useTownPose && base?.town;
+      const key = town ? charId + ':town' : charId;
+      if (this.cache[key]) return this.cache[key];
+
+      const meta = town || base;
       if (!meta) return null;
   
       const rawImg = new Image();
@@ -53,7 +56,7 @@ const SpriteAnimManager = {
       };
       rawImg.onerror = () => { entry.loaded = false; entry.loading = false; };
       rawImg.src = `assets/characters/${meta.atlasImage || (charId + '.png')}`;
-      this.cache[charId] = entry;
+      this.cache[key] = entry;
       return entry;
     }, 
 
@@ -116,7 +119,8 @@ const SpriteAnimManager = {
 
   // 繪製角色當前動畫幀（回傳 true 代表成功繪製精靈，false 代表未就緒需走方塊備案）
   drawCharacter(ctx, charId, x, y, opts = {}) {
-    const entry = this.ensureLoaded(charId);
+    const sharedTownRun = opts.isMoving && window.CHAR_ANIM_REGISTRY[charId]?.town?.sharedRun;
+    const entry = this.ensureLoaded(charId, opts.townPose || sharedTownRun);
     if (!entry || !entry.loaded || !entry.meta) return false;
 
     const { meta, img } = entry;

@@ -45,7 +45,7 @@ function getPassiveGainText(id, lv) {
       guard:      `物理減傷 +${3 * lv}%、魔法減傷 +${(1.5 * lv).toFixed(1)}%`,
       dualMastery:`物理無視抗性 +${3 * lv}%、劍刀雙修物理傷害 +${2 * lv}%`,
       speedUp:    `移動速度 +${7 * lv}%、全技能暴擊率 +${2 * lv}%`,
-      nobleFortune:`經驗獲取 +${6 * lv}%、拾取範圍 +${12 * lv}%、精英/首領 Seed +${20 * lv}%`,
+      nobleFortune:`局內 Seed 獲取 +${15 * lv}%、經驗獲取 +${8 * lv}%`,
       haste:      `全技能冷卻縮減 +${8 * lv}%`,
       blessing:   `全技能最終傷害 +${3 * lv}%`,
       mageTalent: `無視怪物減傷抗性 +${3 * lv}%`,
@@ -68,11 +68,18 @@ function getPassiveGainText(id, lv) {
       sword_priest:     `全技能暴擊率 +${3 * lv}%、全技能冷卻縮減 +${3 * lv}%`,
       jineman_survivor: `最大生命 +${5 * lv}%｜每擊殺 60 敵得 1 層披風（滿 5 層免死回 35% 血）`,
       red_moon_oath:    `全傷 +${8 * lv}%、異常率 +${5 * lv}%｜每秒耗 ${(0.6 * lv).toFixed(1)}% 當前生命，擊殺異常怪回 ${(0.15 * lv).toFixed(2)}% 最大生命`,
-      ice_seal:         `冰系最終傷害 +${6 * lv}%、寒氣與凍結時間 +${10 * lv}%｜凍結時綻放冰花印記`
+      ice_seal:         `冰系最終傷害 +${6 * lv}%、寒氣與凍結時間 +${10 * lv}%｜凍結時綻放冰花印記`,
+      focus_hit:        `全技能暴擊率 +${6 * lv}%、紅爆（溢出暴擊）傷害倍率 +${6 * lv}%（目前紅爆 ${(1.5 + 0.06 * lv).toFixed(2)}x）`,
+      wind_spirit:      `風系技能與【鎌鼬】傷害 +${12 * lv}%、風系命中延長【鎌鼬】+${(0.3 * lv).toFixed(1)} 秒`,
+      boy_head_of_family:`局內 Seed 獲取 +${15 * lv}%、掉寶率 +${14 * lv}%｜拾取錢袋回復 1.5% 最大生命（冷卻 0.8s）`,
+      capriccio:        `元素共鳴觸發傷害 +${14 * lv}%、異常狀態持續時間 +${8 * lv}%`,
+      sword_wind_resonance:`太刀與劍技系最終傷害 +${7 * lv}%、無視減傷抗性 +${5 * lv}%`,
+      cursed_magic_sword:`目標每帶 1 種異常增傷 +${6 * lv}%（HP ≤ 40% 再 +${8 * lv}%，承傷 +${3 * lv}%）`,
+      slapstick_pair:   `移速 +${5 * lv}%、近戰與風系範圍 +${6 * lv}%｜對【鎌鼬/感電】目標暴傷 +${12 * lv}%`
     };
     return map[id] || '';
   }
-  
+
   function getSkillNextLvGain(id, sk, nextLv) {
     const stepDmg = Array.isArray(sk.dmgCurve)
       ? (sk.dmgCurve[Math.min(sk.dmgCurve.length - 1, nextLv - 1)] - sk.dmgCurve[Math.max(0, nextLv - 2)])
@@ -209,6 +216,24 @@ function getPassiveGainText(id, lv) {
     if (id === 'inherited_sword') {
       gains.push('猛虎扇形範圍 +15%、第 5 段終結斬傷害提升至 ' + (nextLv === 2 ? '135%' : '150%'));
     }
+    if (id === 'poison_slash') {
+      if (nextLv === 3 || nextLv === 6) gains.push('斬擊範圍 +10%、冷卻 -0.05s');
+      if (nextLv === 5) gains.push('暗蝕異常觸發率額外 +10%');
+      if (nextLv === 8) gains.push('冷卻 -0.05s（達標可昇華【劇毒狂斬】）');
+    }
+    if (id === 'charge_slash') {
+      if (nextLv === 3 || nextLv === 6) gains.push('冷卻 -0.05s、擊殺擴散光波半徑 +15%');
+      if (nextLv === 8) gains.push('冷卻 -0.05s（達標可昇華【滿月斬】）');
+    }
+    if (id === 'wind_wheel') {
+      if (nextLv === 3 || nextLv === 6) gains.push('冷卻 -0.05s、風輪範圍 +12%');
+      if (nextLv === 4) gains.push('升級為 3 段迴旋風輪');
+      if (nextLv === 7) gains.push('升級為 4 段迴旋風輪');
+      if (nextLv === 8) gains.push('冷卻 -0.05s（達標可昇華【氣漩飛花】）');
+    }
+    if (id === 'poison_slash_evo') gains.push('三連斬與劇毒霧氣跳傷大幅提升');
+    if (id === 'full_moon') gains.push('滿月斬單刀倍率提升（最多 6 刀獨立斬擊）');
+    if (id === 'petal_vortex') gains.push('花瓣風暴範圍與 4 段連斬倍率提升');
     return gains.join('、');
   }
 
@@ -296,19 +321,20 @@ function getPassiveGainText(id, lv) {
     if (id === 'enbu') parts.push(`360° 迴旋刀斬${lv >= 4 ? '｜範圍+15%' : ''}${lv >= 6 ? '｜群怪減CD' : ''}${lv >= 8 ? '｜暴率+15%' : ''}`);
     if (id === 'aurora_lightning') {
       const needHits = lv >= 3 ? 4 : 5;
-      const cdmg = [50, 60, 70][Math.min(2, lv - 1)];
+      const cdmg = (new Array(50, 60, 70))[Math.min(2, lv - 1)];
       parts.push(`3 道極光雷閃｜每累計 ${needHits} 命中觸發超載（下發距離+30%、暴傷+${cdmg}%）`);
     }
     if (id === 'renga_fire') {
       const spCh = lv >= 2 ? 45 : 35;
-      const brPct = [16, 19, 22][Math.min(2, lv - 1)];
+      const brPct = (new Array(16, 19, 22))[Math.min(2, lv - 1)];
       parts.push(`4 連烈焰重劈｜${spCh}% 機率火花掛灼印（物理增傷+${brPct}%，點燃再+8%）`);
     }
     if (id === 'senku_wind') {
-      const wBon = [15, 20, 25][Math.min(2, lv - 1)];
+      const wBon = (new Array(15, 20, 25))[Math.min(2, lv - 1)];
       const rBon = (lv - 1) * 10;
       parts.push(`遠距衝擊光柱（射程+${rBon}%）｜每 3 次施放捲起 2.0s 真空風渦（下發光柱寬度+${wBon}%${lv >= 3 ? '、壓制增傷+15%' : ''}）`);
     }
+
     if (id === 'sky_whirl_spear') parts.push(`扇形 ${lv >= 4 ? 3 : 2} 連揮`);
     if (id === 'shining_spear') parts.push(`前方 ${lv >= 6 ? 4 : 3} 連交錯閃耀槍陣（100% 全額傷）${lv >= 4 ? '｜範圍+25%' : ''}${lv >= 8 ? '｜暴率+20%' : ''}`);
     if (id === 'swallow_spear') {
@@ -338,6 +364,12 @@ function getPassiveGainText(id, lv) {
     if (id === 'sky_earth_wave') parts.push(`自身中心 3 道遞增震盪波（第 3 道 2 段傷）｜受擊前已【破甲】目標暴傷 +${30 + lv * 10}%`);
     if (id === 'ice_breaker') parts.push(`3 道交錯藍色破魔冰刃｜【凍結】單體碎冰傷 +${125 + lv * 25}% 並擴散無傷寒氣波`);
     if (id === 'inherited_sword') parts.push(`前方 5 段漸進猛虎劈砍（75%➔85%➔95%➔105%➔${lv >= 3 ? 150 : (lv >= 2 ? 135 : 120)}%）`);
+    if (id === 'poison_slash') parts.push(`突刺（40%）＋橫斬（60%）二連擊｜暗蝕檢定${lv >= 5 ? '（異常率+10%）' : ''}`);
+    if (id === 'charge_slash') parts.push(`單體重劈（固定暴擊率+10%）｜擊殺時該下完整傷害 100% 繼承擴散光波`);
+    if (id === 'wind_wheel') parts.push(`向前推進 ${lv >= 7 ? 4 : (lv >= 4 ? 3 : 2)} 段迴旋青風飛輪｜機率附加【鎌鼬】`);
+    if (id === 'poison_slash_evo') parts.push(`突刺＋雙交叉橫斬三連擊｜命中【暗蝕】引爆 2.0s 毒霧（0.33s/跳）`);
+    if (id === 'full_moon') parts.push(`滿月圓形範圍一刀切開，最多 6 刀獨立斬擊（單體疊加遞減 20%、固定暴率+15%）`);
+    if (id === 'petal_vortex') parts.push(`櫻青花瓣風渦周身 4 段高速花刃連斬清場`);
     if (isEvo && !sk.isSuperWeapon) parts.push('昇華增傷 +45%');
   
     return parts.length > 0 ? parts.join(' ｜ ') : '基礎初始狀態（LV.1）';
@@ -509,6 +541,8 @@ function triggerSkills(dt) {
         }
         sk.timer = sk.baseCd * cdFactor;
       } else if (typeof triggerBorisSkill === 'function' && triggerBorisSkill(id, st, sk, rawDmg, cdFactor, areaFactor, spellBase, cs, tMode)) {
+        continue;
+      } else if (typeof triggerMaximinSkill === 'function' && triggerMaximinSkill(id, st, sk, rawDmg, cdFactor, areaFactor, spellBase, cs, tMode)) {
         continue;
       } else if (id === 'aurorathrust') {
         const lenMult = (1 + (st.lv - 1) * 0.03) * (st.lv >= 4 ? 1.25 : 1.0);

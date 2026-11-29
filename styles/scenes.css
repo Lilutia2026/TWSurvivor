@@ -5,7 +5,7 @@
   font-display: swap;
 }
 
-#town-clad-view {
+#town-raidia-view {
   --town-top: var(--screen-top, 8px);
   --town-bottom: var(--screen-bottom, 8px);
   --town-left: var(--screen-left, 8px);
@@ -14,6 +14,7 @@
   --town-fold-height: 30px;
   --town-tile-height: clamp(28px, calc((100dvh - var(--town-top) - var(--town-bottom) - var(--town-fold-height) - 1px) / 7), 42px);
 }
+
 #town-header-status {
   position: absolute; z-index: 1; inset: 0; pointer-events: none;
 }
@@ -192,7 +193,7 @@
 .town-bag-list { flex: 1 1 auto; max-height: 274px; touch-action: pan-y; }
 .town-bag-list > p { padding: 8px 0; color: #c2b3d4; font-size: 12px; }
 .town-skill-list { max-height: 360px; }
-.town-bag-row { display: grid; grid-template-columns: minmax(0,1fr) 60px; gap: 4px; margin-bottom: 3px; min-width: 0; }
+.town-bag-row { display: grid; grid-template-columns: minmax(0,1fr) 40px 70px; gap: 4px; margin-bottom: 4px; min-width: 0; }
 #npc-modal-box .town-bag-item {
   display: grid; grid-template-columns: 22px minmax(0,1fr) 52px; align-items: center; gap: 5px;
   min-height: 28px; min-width: 0; padding: 2px 5px; text-align: left;
@@ -210,10 +211,20 @@
 }
 #npc-modal-box .town-small-button:disabled, #npc-modal-box .town-stat-steps button:disabled { opacity: .48; cursor: default; }
 #npc-modal-box .town-primary-button { color: #241a30; background: #d7bde9; border-color: #f0defc; font-weight: 700; }
+#npc-modal-box .town-bag-lock[aria-pressed=true] {
+  color: #ffe4a4; background: #504027; border-color: #c7a55d; font-weight: 700;
+}
 #npc-modal-box .town-bag-sell {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums;
   color: #f7d79d; background: #4a3030; border-color: #82583c;
 }
+#npc-modal-box .town-bag-sell:disabled {
+  color: #baaec4; background: #2e2638; border-color: #60546b; opacity: 1;
+}
+.mobile-layout #npc-modal-box .town-bag-row > button { min-height: 34px; }
+.mobile-layout .town-bag-row { grid-template-columns: minmax(0,1fr) 44px 70px; }
+.mobile-layout #npc-modal-box .town-bag-item { grid-template-columns: 18px minmax(0,1fr) auto; gap: 3px; }
+.mobile-layout .town-bag-item img { width: 17px; height: 17px; }
 .town-bag-selected { flex: 1; font-size: 11px; color: #dfcbec; }
 .town-bag-full-price { flex: none; font-size: 11px; white-space: nowrap; color: #f7d79d; font-variant-numeric: tabular-nums; }
 .town-bag-full-price:empty { display: none; }

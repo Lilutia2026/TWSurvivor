@@ -69,15 +69,19 @@ function getSkillRawDmg(id, lv, evolved) {
         const guardianMult = 1 + (ownedPassives.guardian_warrior || 0) * 0.05;
         const redMoonMult = 1 + (ownedPassives.red_moon_oath || 0) * 0.08;
         const iceSealMult = (sk.element === 'ice') ? (1 + (ownedPassives.ice_seal || 0) * 0.06) : 1.0;
+        const windSpiritMult = (sk.element === 'wind') ? (1 + (ownedPassives.wind_spirit || 0) * 0.12) : 1.0;
+        const swordWindMult = (hasS && hasH) ? (1 + (ownedPassives.sword_wind_resonance || 0) * 0.07) : 1.0;
+        const cursedLv = ownedPassives.cursed_magic_sword || 0;
+        const cursedLowHpMult = (cursedLv > 0 && player.hp <= player.maxHp * 0.40) ? (1 + cursedLv * 0.08) : 1.0;
         const blessMult = 1 + (ownedPassives.blessing || 0) * 0.03;
         const angelMult = ownedPassives.angelWish ? 0.90 : 1.0;
         const evoMult = (evolved && !sk.isSuperWeapon) ? 1.45 : 1.0;
         const rawBase = Array.isArray(sk.dmgCurve)
           ? sk.dmgCurve[Math.min(sk.dmgCurve.length - 1, Math.max(0, lv - 1))]
           : (sk.baseDmg + Math.max(0, lv - 1) * sk.perLv);
-        return (rawBase + statPower + defBonus) * player.dmgMult * dmgTypeMult * dualMasteryMult * powerCrestMult * guardianMult * redMoonMult * iceSealMult * blessMult * angelMult * evoMult;
-      }
-
+          return (rawBase + statPower + defBonus) * player.dmgMult * dmgTypeMult * dualMasteryMult * powerCrestMult * guardianMult * redMoonMult * iceSealMult * windSpiritMult * swordWindMult * cursedLowHpMult * blessMult * angelMult * evoMult;
+        }
+  
   function getSpellBase() {
     const st = typeof getTotalStats === 'function' ? getTotalStats() : {};
     return (st.I || 1) * 1.0 + (st.MR || 1) * 0.3;
@@ -138,13 +142,16 @@ function getSkillRawDmg(id, lv, evolved) {
     const cs = typeof getDerivedCombatStats === 'function' ? getDerivedCombatStats() : { critRate: 0.1, critDmg: 1.5, doubleHitChance: 0 };
     const elem = typeof normalizeStatusTag === 'function' ? normalizeStatusTag(opts.element || 'none') : (opts.element || 'none');
     const isStrikeOrLight = elem === 'holy' || opts.isStrike;
-    const resBonusMult = 1 + (ownedPassives.resonance || 0) * 0.12;
+    const capriccioResBonus = (ownedPassives.capriccio || 0) * 0.14;
+    const resBonusMult = 1 + (ownedPassives.resonance || 0) * 0.12 + capriccioResBonus;
   
     const mod = typeof calcStatusDamageMods === 'function' ? calcStatusDamageMods(e, elem, isStrikeOrLight) : { addMult: 1, endMult: 1 };
     const crimsonWaveIgnore = (opts.isCrimsonWave && (e.armorBreakTimer || 0) > 0) ? 0.40 : 0;
     const skyEarthIgnore = opts.skyEarthIgnore || 0;
-    const physIgnore = opts.isPhysSkill ? ((ownedPassives.dualMastery || 0) * 0.03 + crimsonWaveIgnore + skyEarthIgnore) : 0;
-    const talentIgnore = Math.min(0.80, (ownedPassives.mageTalent || 0) * 0.03 + physIgnore);
+    const focusIgnore = (ownedPassives.focus_hit || 0) * 0.05;
+    const swordWindIgnore = opts.isPhysSkill ? ((ownedPassives.sword_wind_resonance || 0) * 0.05) : 0;
+    const physIgnore = opts.isPhysSkill ? ((ownedPassives.dualMastery || 0) * 0.03 + crimsonWaveIgnore + skyEarthIgnore + swordWindIgnore) : 0;
+    const talentIgnore = Math.min(0.85, (ownedPassives.mageTalent || 0) * 0.03 + focusIgnore + physIgnore);
     const bossResist = (e.isFinalBoss ? 0.20 : (e.isMegaBoss ? 0.12 : 0)) * (1 - talentIgnore);
     const weakenLv = (typeof ownedPassives !== 'undefined' && ownedPassives.dark_weaken) || 0;
     const weakenRad = (130 + weakenLv * 15) * (player.areaMult || 1.0);
@@ -165,7 +172,21 @@ function getSkillRawDmg(id, lv, evolved) {
       hitEnemy(idx, windCutDmg, { element: 'wind', noCrit: true, isWindCutProc: true, hideText: true });
     }
 
-    let finalDmg = rawDmg * mod.addMult * weakenMult * lucienBrandMult * (1 - bossResist) * mod.endMult * (0.95 + Math.random() * 0.10);
+    let cursedStatusMult = 1.0;
+    const cursedLvHit = ownedPassives.cursed_magic_sword || 0;
+    if (cursedLvHit > 0) {
+      let statusCnt = 0;
+      if ((e.burnTimer || 0) > 0) statusCnt++;
+      if ((e.freezeTimer || 0) > 0 || (e.chillStacks || 0) > 0) statusCnt++;
+      if ((e.shockTimer || 0) > 0) statusCnt++;
+      if ((e.windTimer || 0) > 0) statusCnt++;
+      if ((e.holySeal || 0) > 0) statusCnt++;
+      if ((e.armorBreakTimer || 0) > 0) statusCnt++;
+      if ((e.darkTimer || 0) > 0) statusCnt++;
+      cursedStatusMult += statusCnt * cursedLvHit * 0.06;
+    }
+
+    let finalDmg = rawDmg * mod.addMult * weakenMult * lucienBrandMult * cursedStatusMult * (1 - bossResist) * mod.endMult * (0.95 + Math.random() * 0.10);
   
     const staticGuideCrit = (opts.isPhysSkill && e.shockTimer > 0 && typeof ownedSkills !== 'undefined' && ownedSkills.aurora_lightning && ownedSkills.thunder1) ? 0.15 : 0;
     const extraCrit = ((typeof opts.bonusCritFn === 'function') ? (opts.bonusCritFn(e) || 0) : 0) + staticGuideCrit;
@@ -175,12 +196,15 @@ function getSkillRawDmg(id, lv, evolved) {
     if (isCrit) {
       const crimsonWaveCritDmg = (opts.isCrimsonWave && (e.armorBreakTimer || 0) > 0) ? 0.35 : 0;
       const iceMirrorCritDmg = ((e.freezeTimer || 0) > 0 && (ownedPassives.ice_mirror || 0) > 0) ? (ownedPassives.ice_mirror * 0.06) : 0;
+      const focusHitCritDmg = (ownedPassives.focus_hit || 0) * 0.14;
+      const slapstickCritDmg = (((e.windTimer || 0) > 0 || (e.shockTimer || 0) > 0) && (ownedPassives.slapstick_pair || 0) > 0) ? (ownedPassives.slapstick_pair * 0.12) : 0;
       const fnBonusCritDmg = (typeof opts.bonusCritDmgFn === 'function') ? (opts.bonusCritDmgFn(e) || 0) : 0;
-      finalDmg *= ((cs.critDmg || 1.5) + (opts.bonusCritDmg || 0) + crimsonWaveCritDmg + iceMirrorCritDmg + fnBonusCritDmg);
+      finalDmg *= ((cs.critDmg || 1.5) + (opts.bonusCritDmg || 0) + crimsonWaveCritDmg + iceMirrorCritDmg + focusHitCritDmg + slapstickCritDmg + fnBonusCritDmg);
       const overflow = Math.max(0, totalCrit - 1.0);
       if (overflow > 0 && Math.random() < overflow) {
         isSuperCrit = true;
-        finalDmg *= (player.superCritMult || 1.5);
+        const focusSuperMult = (player.superCritMult || 1.5) + (ownedPassives.focus_hit || 0) * 0.06;
+        finalDmg *= focusSuperMult;
       }
     }
   
@@ -308,9 +332,24 @@ function getSkillRawDmg(id, lv, evolved) {
           slashes.push({ type: 'fireboom', x: e.x, y: e.y, range: boomR, arc: Math.PI * 2, life: 0.25 });
           damageArea(e.x, e.y, boomR, 0, Math.PI * 2, getSpellBase() * fireRes.mult * resBonusMult, 12, { element: 'fire', isMartyrBoom: true });
         }
-        if (e.darkTimer > 0) {
-          zones.push({ kind: 'dark_pool', x: e.x, y: e.y, radius: 75 * player.areaMult, life: typeof DARK_ZONE_DUR !== 'undefined' ? DARK_ZONE_DUR : 2.0, tickTimer: 0.5, dmg: e.darkDps || getSpellBase() * 0.32, lv: 1 });
+        if (e.darkTimer > 0 && (e.darkSpreadLeft || 0) > 0 && (e.darkGen || 0) < 2) {
+          let nextHost = null, minD = 70;
+          for (const cand of enemies) {
+            if (!cand || cand === e || cand.isDead || (cand.darkTimer || 0) > 0 || (cand.darkImmuneTimer || 0) > 0) continue;
+            const d = Math.hypot(cand.x - e.x, cand.y - e.y);
+            if (d <= minD) { minD = d; nextHost = cand; }
+          }
+          if (nextHost) {
+            const nextGen = (e.darkGen || 0) + 1;
+            nextHost.darkTimer = nextGen === 1 ? 1.5 : 1.0;
+            nextHost.darkDps = 0;
+            nextHost.darkGen = nextGen;
+            nextHost.darkSpreadLeft = nextGen === 1 ? 1 : 0;
+            nextHost.darkSpreadCd = 0.80;
+            lightnings.push({ x1: e.x, y1: e.y, x2: nextHost.x, y2: nextHost.y, life: 0.18, kind: 'dark_spread' });
+          }
         }
+
         const nobleLv = ownedPassives.nobleFortune || 0;
         if (nobleLv > 0 && (e.isFinalBoss || e.isMegaBoss || e.isElite) && typeof saveData !== 'undefined') {
           const bonusSeed = Math.round((e.isFinalBoss ? 60 : (e.isMegaBoss ? 30 : 12)) * nobleLv * 0.20);

@@ -141,11 +141,24 @@ function getDroppableEquipTemplates(minLv, maxLv, targetSlots = null) {
   return inRange.length ? inRange : eligible;
 }
 
+function isEquipAllowedForChar(tplOrItem, charId = null) {
+  if (!tplOrItem) return false;
+  const cid = charId || (typeof getCurrentCharData === 'function' ? getCurrentCharData().id : 'lucien');
+  const tpl = tplOrItem.tplId ? EQUIP_TEMPLATES.find(t => t.tplId === tplOrItem.tplId) : tplOrItem;
+  const allowList = tplOrItem.allowChars || tpl?.allowChars;
+  if (Array.isArray(allowList) && allowList.length > 0 && !allowList.includes('all')) {
+    return allowList.includes(cid);
+  }
+  return true;
+}
+
 function pickEquipTemplateForCharacter(candidates, preferSelf) {
-  const charTags = getCurrentCharData().equipTags || [];
+  const curChar = getCurrentCharData();
+  const charTags = curChar.equipTags || [];
   const isFit = template => {
     const tag = getItemCategoryTag(template);
-    return tag === 'all' || charTags.includes(tag);
+    const tagOk = tag === 'all' || charTags.includes(tag);
+    return tagOk && isEquipAllowedForChar(template, curChar.id);
   };
   const preferred = candidates.filter(template => isFit(template) === preferSelf);
   const pool = preferred.length ? preferred : candidates;
@@ -172,7 +185,9 @@ function createBattleEquipmentDrop(rarity, { minLv, maxLv }, forceSelf = false) 
 
 function createFirstClearWeapon(charId, variantId, { minLv, maxLv }) {
   const character = CHARACTERS[charId];
-  const allowed = ITEM_WEAPONS.filter(tpl => character.equipTags.includes(getItemCategoryTag(tpl)));
+  const allowed = ITEM_WEAPONS.filter(tpl =>
+    character.equipTags.includes(getItemCategoryTag(tpl)) && isEquipAllowedForChar(tpl, charId)
+  );
   const dropWeapons = allowed.filter(tpl => tpl.reqLv <= maxLv && !tpl.isEvent && (!tpl.obtain || tpl.obtain === 'drop'));
   const inRange = dropWeapons.filter(tpl => tpl.reqLv >= minLv);
   const pool = inRange.length ? inRange : dropWeapons;
@@ -240,12 +255,15 @@ function canEquipItem(item) {
   const curCharData = typeof getCurrentCharData === 'function' ? getCurrentCharData() : { id: 'lucien', equipTags: ['all'] };
   const charTags = curCharData.equipTags || ['all'];
 
-   // 1. 統一由角色 equipTags 比對武器種類與防具類別標籤（僅 tag === 'all' 的通用飾品全職業皆可穿）
-   const tag = getItemCategoryTag(item);
-   if (tag !== 'all' && !charTags.includes(tag)) {
-     return { ok: false, reason: `角色武器／防具適性不符（需要【${EQUIP_TAG_NAMES[tag] || tag}】標籤）` };
-   }
- 
+      // 1. 統一由角色 equipTags 與模板 allowChars 比對武器／防具職業適性
+      const tag = getItemCategoryTag(item);
+      if (tag !== 'all' && !charTags.includes(tag)) {
+        return { ok: false, reason: `角色武器／防具適性不符（需要【${EQUIP_TAG_NAMES[tag] || tag}】標籤）` };
+      }
+      if (!isEquipAllowedForChar(item, curCharData.id)) {
+        return { ok: false, reason: '此裝備為特定角色專用型號，當前角色無法穿戴' };
+      }
+   
   // 2. 檢查等級與七大素質門檻（點高對應素質即可跨型態穿戴）
   const curLv = (typeof saveData !== 'undefined' && saveData.outLv) ? saveData.outLv : 1;
   if (item.reqLv && curLv < item.reqLv) return { ok: false, reason: `需要角色等級 LV.${item.reqLv}（目前 LV.${curLv}）` };
@@ -356,4 +374,154 @@ function craftHighTierEquip(tplId, targetRarity = 'blue') {
   if (!tpl.craftRecipe) return { ok: false, msg: `【${tpl.name}】的合成系統尚未開放，敬請期待！` };
   // TODO：後續實裝扣除素材／金幣並呼叫 identifyEquipItem({ uid: generateEquipUid(), tplId, slot: tpl.slot, rarity: targetRarity, identified: false })
   return { ok: false, msg: '合成功能建置中' };
+}
+
+// ==================================================================
+// 7. 全遊戲唯一裝備顯示格式化引擎（Single Source of Truth）
+// ==================================================================
+const EQUIP_SUBTYPE_LABELS = {
+  longsword: '長劍', blade: '彎刀', rapier: '細劍', tachi: '太刀', greatsword: '巨劍',
+  spear: '槍', polearm: '棍', dagger: '短劍', dual_blade: '雙斧', axe: '戰斧',
+  whip: '鞭', flail: '鏈錘', wand: '魔杖', staff: '權杖', mace: '釘錘',
+  heavy: '重鎧', robe: '法袍', ninja: '忍服',
+  shield: '盾牌', knuckle: '指虎', crystal: '魔導手鐲'
+};
+
+const EQUIP_STAT_LABELS = { S: 'STAB', H: 'HACK', I: 'INT', DEF: 'DEF', MR: 'MR', DEX: 'DEX', AGI: 'AGI' };
+const WAND_ELEM_LABELS = { fire: '🔥 火系元素', ice: '❄️ 冰系元素', thunder: '⚡ 雷系元素' };
+
+function resolveEquipSubType(it) {
+  if (!it) return 'all';
+  if (it.tplId) {
+    if (it.tplId.startsWith('w_wand_')) return 'wand';
+    if (it.tplId.startsWith('w_stf_')) return 'staff';
+    if (it.tplId.startsWith('w_mace_')) return 'mace';
+  }
+  const tag = getItemCategoryTag(it);
+  return tag !== 'all' ? tag : (it.slot || 'all');
+}
+
+function getEquipDisplayInfo(it) {
+  if (!it) return null;
+  const rar = RARITIES[it.rarity] || RARITIES.white;
+  const subType = resolveEquipSubType(it);
+  const slotName = SLOT_NAMES[it.slot] || '裝備';
+  const typeLabel = it.slot === 'weapon'
+    ? (EQUIP_SUBTYPE_LABELS[subType] || '武器')
+    : (EQUIP_SUBTYPE_LABELS[it.equipTag] || slotName);
+
+  if (it.identified === false) {
+    const srcText = it.sourceStageName ? `・${it.sourceStageName}` : '';
+    return {
+      identified: false,
+      rarityName: rar.name,
+      rarityColor: rar.color,
+      typeLabel: slotName,
+      headerTitle: `[未鑑定・${rar.name}${slotName}${srcText}]`,
+      reqText: '鑑定後顯示需求',
+      synthText: '',
+      baseStats: [],
+      baseStatsLine: '',
+      featureLabel: '',
+      featureValue: '',
+      affixList: [],
+      affixLine: '',
+      legendDesc: '',
+      sourceStage: it.sourceStageName || ''
+    };
+  }
+
+  const reqParts = Object.entries(it.reqStats || {}).map(([k, v]) => `${EQUIP_STAT_LABELS[k] || k} ≥ ${v}`);
+  const reqText = `LV.${it.reqLv || 1}${reqParts.length ? ' ｜ ' + reqParts.join('、') : ''}`;
+  const maxS = it.maxSynth ?? 3;
+  const remS = Math.max(0, maxS - (it.synthCount ?? 0));
+
+  const baseStats = Object.entries(it.baseRolled || {}).map(([k, v]) => ({
+    key: k,
+    label: EQUIP_STAT_LABELS[k] || k,
+    val: it[k] ?? v
+  }));
+  const baseStatsLine = baseStats.map(s => `${s.label} +${s.val}`).join(' ｜ ');
+
+  let featureLabel = '';
+  let featureValue = '';
+  if (it.slot === 'weapon') {
+    if (subType === 'wand') {
+      const elemKey = it.wandElem || 'fire';
+      featureLabel = '魔杖屬性';
+      featureValue = WAND_ELEM_LABELS[elemKey] || elemKey;
+    } else {
+      const sigId = getWeaponSignatureSkill(it);
+      const skName = typeof getSkillDisplayName === 'function' ? getSkillDisplayName(sigId) : sigId;
+      const badge = it.customStartSkill ? '（已改造）' : '';
+      featureLabel = '初始技能';
+      featureValue = `【${skName}】${badge}`;
+    }
+  }
+
+  const affixList = (it.affixes || []).map(a =>
+    typeof a === 'object'
+      ? { label: a.label, val: a.val, unit: a.unit || '', color: a.color || '#4ade80', text: `${a.label} +${a.val}${a.unit || ''}` }
+      : { label: String(a), val: '', unit: '', color: '#4ade80', text: String(a) }
+  );
+  const affixLine = affixList.map(a => a.text).join('、');
+
+  return {
+    identified: true,
+    rarityName: rar.name,
+    rarityColor: rar.color,
+    typeLabel,
+    headerTitle: `[${rar.name}・${typeLabel}] ${it.name}`,
+    reqText,
+    synthText: `${remS}/${maxS}`,
+    baseStats,
+    baseStatsLine,
+    featureLabel,
+    featureValue,
+    affixList,
+    affixLine,
+    legendDesc: it.legendEffect ? it.legendEffect.desc : '',
+    sourceStage: it.sourceStageName || ''
+  };
+}
+
+function renderEquipTooltipHtml(it) {
+  const info = getEquipDisplayInfo(it);
+  if (!info) return '';
+  if (!info.identified) {
+    return `<div style="font-weight:bold;color:${info.rarityColor};font-size:13px;">${info.headerTitle}</div><div style="color:#94a3b8;font-size:11px;margin-top:4px;">請前往雷蒂亞找【愛祖文】進行鑑定</div>`;
+  }
+  const featureIcon = info.featureLabel === '魔杖屬性' ? '🔮' : '⚔️';
+  const featureColor = info.featureLabel === '魔杖屬性' ? '#fde047' : '#38bdf8';
+  const featureLine = info.featureLabel
+    ? `<div style="color:${featureColor};font-size:11px;margin-top:2px;">${featureIcon} ${info.featureLabel}：${info.featureValue}</div>`
+    : '';
+  const reqLine = `<div style="color:#94a3b8;font-size:11px;margin-top:2px;">需求：${info.reqText} ｜ 🔨 剩餘合成：${info.synthText}</div>`;
+  const baseLine = info.baseStatsLine
+    ? `<div style="margin-top:4px;font-weight:bold;color:#93c5fd;">${info.baseStatsLine}</div>`
+    : '';
+  const affixBlock = info.affixList.length > 0
+    ? `<div style="margin-top:5px;padding-top:4px;border-top:1px solid #334155;">${info.affixList.map(a => `<span style="color:${a.color};">• ${a.text}</span>`).join('<br>')}</div>`
+    : `<div style="margin-top:4px;color:#64748b;font-size:11px;">無額外魔法詞綴</div>`;
+  const legLine = info.legendDesc
+    ? `<div style="margin-top:5px;padding-top:4px;border-top:1px dashed #ca8a04;color:#fde047;font-weight:bold;">${info.legendDesc}</div>`
+    : '';
+  const srcLine = info.sourceStage
+    ? `<div style="margin-top:4px;color:#94a3b8;font-size:11px;">📍 出處：${info.sourceStage}</div>`
+    : '';
+  return `<div style="font-weight:bold;color:${info.rarityColor};font-size:13px;">${info.headerTitle}</div>${reqLine}${featureLine}${baseLine}${affixBlock}${legLine}${srcLine}`;
+}
+
+function renderEquipCardSummaryHtml(it, sellerTag = '') {
+  const info = getEquipDisplayInfo(it);
+  if (!info) return '';
+  const subParts = [];
+  if (info.affixLine) subParts.push(info.affixLine);
+  if (info.featureLabel) subParts.push(`${info.featureLabel} ${info.featureValue}`);
+  return `
+    <div>
+      <b style="color:${info.rarityColor};">${info.headerTitle}</b> ${sellerTag}
+      <div style="font-size:12px;color:#cbd5e1;">${info.baseStatsLine || '無基礎屬性'} ｜ 穿戴需求 ${info.reqText}</div>
+      <div style="font-size:12px;color:#94a3b8;">${subParts.join(' ｜ ') || '無額外詞綴'}</div>
+    </div>`;
 }

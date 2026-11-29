@@ -1,9 +1,9 @@
 // 波里斯．貞奈曼（小波）專屬技能與輔助庫（V3.2 統一大卡池雙向標籤架構・共 16 張卡片）
 const BORIS_PASSIVES = {
     dark_weaken: {
-        name: '🌑 衰弱術', reqChar: ['boris'], skillTags: ['boris_unique'], maxLv: 5,
+        name: '🌑 衰弱術', skillTags: ['dark_weaken'], maxLv: 5,
         desc: '周身展開暗黑光環，範圍內敵人承受全傷 +4%/級（滿級 +20%）；每 0.33 秒發動一次獨立檢定（每級 +6%，滿級 30%）附加【暗蝕】，光環半徑每級擴大'
-      },   
+      },  
     guardian_warrior: {
       name: '🛡️ 護衛武士', reqChar: ['boris'], skillTags: ['boris_unique'], maxLv: 5,
       desc: '每級全技能最終傷害 +5%（滿級 +25%），物理減傷 +2%、魔法減傷 +2%（滿級雙減傷各 +10%）'
@@ -31,12 +31,16 @@ const BORIS_PASSIVES = {
   };
   
   const BORIS_SKILLS = {
-    // === 一轉專屬主動池（LV.8 / LV.10） ===
+    // === 一轉專屬與共有主動池（LV.8 / LV.10） ===
     earth_slash: {
       name: '大地裂斬', icon: '⛰️', evoName: '爆怒地烈破', evoIcon: '🌋',
-      reqChar: ['boris'], skillTags: ['boris_unique'], reqWeaponTypes: ['tachi', 'greatsword', 'blade'],
+      skillTags: ['earth_slash'], reqWeaponTypes: ['tachi', 'greatsword', 'blade'],
       type: 'physical', element: 'physical', statusTags: [], statTags: ['H', 'S'], behaviorTags: ['melee', 'aoe'], maxLv: 8,
-      baseDmg: 22, perLv: 8, baseCd: 1.15, canEvolve: true, reqPassive: 'guardian_warrior', evoSkillId: 'earth_quake', disableWhenEvo: true,
+      baseDmg: 22, perLv: 8, baseCd: 1.15, canEvolve: true, reqPassive: 'guardian_warrior', evoSkillId: 'earth_quake',
+      evoByChar: {
+        maximin: { reqPassive: 'sword_wind_resonance', evoSkillId: 'azure_dragon', evoName: '青龍怒哮', evoIcon: '🐉' }
+      },
+      disableWhenEvo: true,
       evoDesc: '【劍技・物理・H+S・近戰・範圍】以鎖定目標為中心震出深黃色圓形地裂雙段重擊，檢定附加【破甲】，對【破甲】目標暴擊傷害額外 +15%～25%。',
       desc: '【劍技・物理・H+S・近戰・範圍】鎖定最近敵人落點依序滑出兩刀，在目標腳下交錯震開成 X 型雙段深黃地裂；LV.4 範圍擴大 +25%，LV.8 附帶【破甲】檢定。'
     },
@@ -50,12 +54,11 @@ const BORIS_PASSIVES = {
     },
     dark_curse: {
       name: '暗咒術', icon: '🌑',
-      reqChar: ['boris'], skillTags: ['boris_unique'], reqWeaponTypes: ['tachi', 'greatsword', 'blade'],
+      skillTags: ['dark_curse'], reqWeaponTypes: ['tachi', 'greatsword', 'blade'],
       type: 'magic', element: 'dark', statusTags: ['dark'], statTags: ['INT', 'MR'], behaviorTags: ['ranged'], maxLv: 10,
       baseDmg: 26, perLv: 9, baseCd: 1.30, canEvolve: false,
       desc: '【黑魔・魔法・暗・INT+MR・遠程】鎖定 2～4 名敵人降下單體暗黑咒印造成暗屬性傷害並附加【暗蝕】，檢測目標本身已帶異常狀態時額外發動 75% 單體暗影追擊。'
     },
-  
     // === 一轉武器專屬超武（方案 A・上限 LV.3） ===
     earth_quake: {
         name: '爆怒地烈破', icon: '🌋', reqChar: ['boris'], skillTags: ['boris_unique'], reqWeaponTypes: ['tachi'],

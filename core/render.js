@@ -71,6 +71,26 @@ function draw() {
       } else if (z.kind === 'dark_pool') {
         ctx.fillStyle = 'rgba(88,28,135,0.34)'; ctx.strokeStyle = 'rgba(192,132,252,0.80)'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else if (z.kind === 'maximin_poison_mist') {
+        const pulse = 0.28 + 0.10 * Math.sin(gameTime * 10);
+        ctx.fillStyle = `rgba(88, 28, 135, ${pulse})`;
+        ctx.strokeStyle = 'rgba(74, 222, 128, 0.78)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.65)';
+        ctx.beginPath(); ctx.arc(z.x, z.y, z.radius * 0.65, gameTime * 4, gameTime * 4 + Math.PI * 1.5); ctx.stroke();
+      } else if (z.kind === 'maximin_petal_vortex') {
+        ctx.fillStyle = 'rgba(167, 243, 208, 0.16)';
+        ctx.strokeStyle = 'rgba(110, 231, 183, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        for (let pIdx = 0; pIdx < 6; pIdx++) {
+          const pa = gameTime * 7 + (Math.PI * 2 * pIdx) / 6;
+          const pr = z.radius * (0.45 + 0.35 * ((pIdx % 2) * 0.5 + 0.3));
+          const px = z.x + Math.cos(pa) * pr, py = z.y + Math.sin(pa) * pr;
+          ctx.fillStyle = pIdx % 2 === 0 ? '#fbcfe8' : '#a7f3d0';
+          ctx.beginPath(); ctx.ellipse(px, py, 7, 3.5, pa, 0, Math.PI * 2); ctx.fill();
+        }
       } else if (z.kind.startsWith('ice')) {
         const floatY = Math.sin(gameTime * 4) * 3;
         ctx.fillStyle = 'rgba(15,23,42,0.42)';
@@ -402,6 +422,109 @@ slashes.forEach(s => {
     ctx.globalAlpha = Math.max(0, Math.min(1, (s.life / maxL) * 0.72));
     if (typeof SpriteAnimManager !== 'undefined') {
       SpriteAnimManager.drawCharacter(ctx, 'boris', sx, sy + 14, { isMoving: false, dirInfo: s.dirInfo || player.dirInfo, scale: 0.92 });
+    }
+  } else if (s.type === 'maximin_poison_thrust') {
+    const maxL = s.maxLife || 0.20;
+    const ratio = Math.max(0, Math.min(1, s.life / maxL));
+    ctx.globalAlpha = ratio;
+    ctx.translate(sx, sy); ctx.rotate(ang);
+    const len = s.range || 215;
+    const grad = ctx.createLinearGradient(0, 0, len, 0);
+    grad.addColorStop(0, 'rgba(88, 28, 135, 0.05)');
+    grad.addColorStop(0.45, 'rgba(168, 85, 247, 0.55)');
+    grad.addColorStop(1, 'rgba(163, 230, 53, 0.95)');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.moveTo(8, -26 * ratio); ctx.lineTo(len, 0); ctx.lineTo(8, 26 * ratio); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#ecfccb'; ctx.lineWidth = 3.5 * ratio + 1;
+    ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(len + 8, 0); ctx.stroke();
+    ctx.fillStyle = '#bef264';
+    ctx.beginPath(); ctx.arc(len, 0, 8 * ratio, 0, Math.PI * 2); ctx.fill();
+  } else if (s.type === 'maximin_poison_slash') {
+    const maxL = s.maxLife || 0.22;
+    const prog = 1 - Math.max(0, Math.min(1, s.life / maxL));
+    ctx.globalAlpha = Math.max(0, Math.min(1, s.life / maxL));
+    const arcSpan = s.arc || 1.95;
+    const dir = s.dir || -1;
+    const startA = ang - dir * (arcSpan / 2);
+    const curA = startA + dir * arcSpan * Math.min(1, prog * 1.35);
+    ctx.fillStyle = 'rgba(126, 34, 206, 0.28)';
+    ctx.strokeStyle = s.isSuper ? '#86efac' : '#c084fc';
+    ctx.lineWidth = s.isSuper ? 5 : 4;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.arc(sx, sy, s.range, Math.min(startA, curA), Math.max(startA, curA)); ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else if (s.type === 'maximin_charge_cleave') {
+    const maxL = s.maxLife || 0.24;
+    const ratio = Math.max(0, Math.min(1, s.life / maxL));
+    ctx.globalAlpha = ratio;
+    ctx.translate(sx, sy); ctx.rotate(ang);
+    const span = s.span || 44;
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 8 * ratio; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-span, 0); ctx.lineTo(span, 0); ctx.stroke();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.5 * ratio + 1;
+    ctx.beginPath(); ctx.moveTo(-span * 1.15, 0); ctx.lineTo(span * 1.15, 0); ctx.stroke();
+  } else if (s.type === 'maximin_kill_wave') {
+    const maxL = s.maxLife || 0.30;
+    const prog = 1 - Math.max(0, Math.min(1, s.life / maxL));
+    ctx.globalAlpha = Math.max(0, Math.min(1, s.life / maxL));
+    const curR = s.range * (0.35 + 0.65 * prog);
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.18)';
+    ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(sx, sy, curR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  } else if (s.type === 'maximin_full_moon') {
+    const maxL = s.maxLife || 0.48;
+    const ratio = Math.max(0, Math.min(1, s.life / maxL));
+    const prog = 1 - ratio;
+    ctx.globalAlpha = ratio;
+    const r = s.range || 140;
+    const splitOffset = Math.min(14, prog * 26);
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(sx + side * splitOffset, sy + side * splitOffset * 0.35);
+      const moonGrad = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r);
+      moonGrad.addColorStop(0, 'rgba(255, 255, 255, 0.68)');
+      moonGrad.addColorStop(0.65, 'rgba(186, 230, 253, 0.38)');
+      moonGrad.addColorStop(1, 'rgba(244, 114, 182, 0.18)');
+      ctx.fillStyle = moonGrad;
+      ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, side === -1 ? Math.PI * 0.5 : -Math.PI * 0.5, side === -1 ? Math.PI * 1.5 : Math.PI * 0.5);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 16 * ratio; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(sx, sy - r * 1.28); ctx.lineTo(sx, sy + r * 1.28); ctx.stroke();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6 * ratio + 2;
+    ctx.beginPath(); ctx.moveTo(sx, sy - r * 1.32); ctx.lineTo(sx, sy + r * 1.32); ctx.stroke();
+  } else if (s.type === 'maximin_wind_wheel') {
+    const maxL = s.maxLife || 0.28;
+    const prog = 1 - Math.max(0, Math.min(1, s.life / maxL));
+    ctx.globalAlpha = Math.max(0, Math.min(1, s.life / maxL));
+    const curX = sx + Math.cos(ang) * (s.travelDist || 120) * prog;
+    const curY = sy + Math.sin(ang) * (s.travelDist || 120) * prog;
+    const spin = prog * Math.PI * 5;
+    ctx.strokeStyle = '#6ee7b7'; ctx.fillStyle = 'rgba(52, 211, 153, 0.24)'; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(curX, curY, s.range, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#ecfdf5'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(curX, curY, s.range * 0.78, spin, spin + Math.PI * 0.85); ctx.stroke();
+    ctx.beginPath(); ctx.arc(curX, curY, s.range * 0.78, spin + Math.PI, spin + Math.PI * 1.85); ctx.stroke();
+  } else if (s.type === 'maximin_petal_slash') {
+    const maxL = s.maxLife || 0.20;
+    const ratio = Math.max(0, Math.min(1, s.life / maxL));
+    const prog = 1 - ratio;
+    ctx.globalAlpha = ratio;
+    const r = s.range || 150;
+    const spinA = ang + prog * Math.PI * 1.4;
+    // 雙對稱櫻青半月花刃旋斬光弧
+    for (const half of [0, Math.PI]) {
+      ctx.strokeStyle = half === 0 ? '#6ee7b7' : '#fbcfe8';
+      ctx.lineWidth = 7 * ratio + 2;
+      ctx.beginPath(); ctx.arc(sx, sy, r * 0.88, spinA + half, spinA + half + Math.PI * 0.75); ctx.stroke();
+    }
+    // 飛散花瓣粒子
+    for (let p = 0; p < 5; p++) {
+      const pa = spinA + (Math.PI * 2 * p) / 5;
+      const pr = r * (0.45 + 0.50 * prog);
+      ctx.fillStyle = p % 2 === 0 ? '#fbcfe8' : '#a7f3d0';
+      ctx.beginPath(); ctx.ellipse(sx + Math.cos(pa) * pr, sy + Math.sin(pa) * pr, 7, 3.5, pa, 0, Math.PI * 2); ctx.fill();
     }
   } else if (s.type === 'renga' || s.type === 'renga_fire') {
     const isFire = s.type === 'renga_fire';

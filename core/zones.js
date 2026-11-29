@@ -68,15 +68,50 @@ function updateBattleZones(dt, cs, spellBase) {
         const d = Math.hypot(z.x - e.x, z.y - e.y);
         if (d < z.radius && d > 12) { const a = Math.atan2(z.y - e.y, z.x - e.x); e.x += Math.cos(a) * 95 * dt; e.y += Math.sin(a) * 95 * dt; }
       }
+    } else if (z.kind === 'maximin_petal_vortex') {
+      z.x = player.x;
+      z.y = player.y;
     }
     if (z.kind === 'healLight' && Math.hypot(player.x - z.x, player.y - z.y) <= z.radius) {
       const healPct = Math.min(0.020, 0.008 + Math.floor((z.lv - 1) / 2) * 0.003);
       player.hp = Math.min(player.maxHp, player.hp + player.maxHp * healPct * dt);
     }
     if (z.tickTimer <= 0) {
-      z.tickTimer = z.kind === 'holypoly' ? 1.0 : 0.5;
+      z.tickTimer = z.kind === 'holypoly' ? 1.0 : (z.kind === 'maximin_poison_mist' ? 0.33 : (z.kind === 'maximin_petal_vortex' ? 0.25 : 0.5));
       if (z.kind === 'dark_pool') {
         damageArea(z.x, z.y, z.radius, 0, Math.PI * 2, z.dmg, 0, { element: 'dark', isDot: true });
+      } else if (z.kind === 'maximin_poison_mist') {
+        const nowSec = typeof gameTime !== 'undefined' ? gameTime : 0;
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          if (!e || e.isDead) continue;
+          if (Math.hypot(e.x - z.x, e.y - z.y) <= z.radius + e.radius) {
+            if ((e.lastPoisonMistAt || -9) + 0.30 <= nowSec) {
+              e.lastPoisonMistAt = nowSec;
+              applyStatusTagsOnHit(e, ['dark'], spellBase, cs, { isMelee: false });
+              hitEnemy(i, z.dmg, { element: 'dark', isDot: true });
+            }
+          }
+        }
+      } else if (z.kind === 'maximin_petal_vortex') {
+        const windRes = typeof getResonanceParams === 'function' ? getResonanceParams('wind') : null;
+        damageArea(z.x, z.y, z.radius, 0, Math.PI * 2, z.dmg, 0, {
+          element: 'wind',
+          isPhysSkill: true,
+          onTargetHit: (e) => {
+            const hadWind = (e.windTimer || 0) > 0;
+            applyStatusTagsOnHit(e, ['wind'], spellBase, cs, { isMelee: true });
+            const hasWindPartner = typeof ownedSkills !== 'undefined' && !!ownedSkills.windblade;
+            if (hasWindPartner && hadWind && windRes && !e.isDead && Math.random() < 0.35) {
+              const other = enemies.find(cand => cand !== e && !cand.isDead && Math.hypot(cand.x - e.x, cand.y - e.y) <= 320);
+              if (other) {
+                const a = Math.atan2(other.y - e.y, other.x - e.x);
+                projectiles.push({ type: 'wind', elem: 'wind', isPhysSkill: true, x: e.x, y: e.y, vx: Math.cos(a) * 580, vy: Math.sin(a) * 580, radius: 8, dmg: z.dmg * windRes.burstMult, pierce: 1, life: 0.75, hitSet: new Set([e]) });
+              }
+            }
+          }
+        });
+
       } else if (z.kind === 'healLight') {
         // 殘留治癒光陣純粹回血，不造成任何傷害
       } else if (z.kind === 'holypoly') {

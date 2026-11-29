@@ -119,14 +119,14 @@ const SANDBOX_STATE = {
     if (typeof showBanner === 'function') showBanner('✨ 已清除場上所有木樁的異常狀態！');
   }
   
-  // 啟動木樁測試場（從大廳按鈕進入）
-  function enterSandboxArena() {
+   // 啟動木樁測試場（從大廳按鈕進入）
+   function enterSandboxArena() {
     if (typeof pendingAlloc !== 'undefined' && pendingAlloc) {
       alert('請先按下「✅ 確認配點」或「↩️ 取消微調」後再進入測試場！');
       return;
     }
     if (battleSceneActive || !startBattle(undefined, undefined, { sandbox: true })) return;
-    leaveTownClad();
+    leaveTownRaidia();
     resetSandboxState(true);
     if (MobileControls.enabled) SANDBOX_STATE.panelCollapsed = true;
     spawnSandboxDummy('normal', 160, 0);
@@ -147,14 +147,20 @@ const SANDBOX_STATE = {
     if (typeof lightnings !== 'undefined') lightnings.length = 0;
     if (typeof zones !== 'undefined') zones.length = 0;
   
-    // 重置技能與被動回初始武器狀態
-    const w = (typeof saveData !== 'undefined' && saveData.equip && saveData.equip.weapon)
+      // 重置技能與被動回初始武器狀態（同步套用角色武器本命起始技覆寫表）
+      const w = (typeof saveData !== 'undefined' && saveData.equip && saveData.equip.weapon)
       ? saveData.equip.weapon : { startSkill: 'enbu' };
+    const realWType = w.type || (typeof saveData !== 'undefined' ? saveData.variantId : '') || 'longsword';
+    let sigSkill = typeof getWeaponSignatureSkill === 'function' ? getWeaponSignatureSkill(w) : w.startSkill;
+    if (!w.customStartSkill && typeof getCharWeaponStartSkill === 'function' && typeof saveData !== 'undefined' && (saveData.charId === 'boris' || saveData.charId === 'maximin')) {
+      sigSkill = getCharWeaponStartSkill(saveData.charId, realWType);
+    }
     if (typeof ownedSkills !== 'undefined') {
       for (const k of Object.keys(ownedSkills)) delete ownedSkills[k];
       const startLv = (w.legendEffect && w.legendEffect.id === 'startLv2') ? 2 : 1;
-      ownedSkills[w.startSkill] = { lv: startLv, evolved: false, disabled: false };
+      ownedSkills[sigSkill] = { lv: startLv, evolved: false, disabled: false };
     }
+
     if (typeof ownedPassives !== 'undefined') {
       for (const k of Object.keys(ownedPassives)) delete ownedPassives[k];
     }
@@ -499,7 +505,7 @@ function maxAllOwnedSandboxSkills() {
     if (!SANDBOX_STATE.active) return;
     resetSandboxState(false);
     leaveBattleScene();
-    enterTownClad(true);
+    enterTownRaidia(true);
   }
 
   (function initSandboxDom() {

@@ -67,6 +67,11 @@ const CHAR_WEAPON_START_SKILL_MAP = {
     tachi: 'earth_slash',
     greatsword: 'ice_strike',
     blade: 'renga'
+  },
+  maximin: {
+    tachi: 'poison_slash',
+    greatsword: 'charge_slash',
+    blade: 'wind_wheel'
   }
 };
 

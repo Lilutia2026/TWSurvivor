@@ -62,13 +62,13 @@ function getEquipSellPrice(it) {
 }
 
 // 樹上精靈村・雷蒂亞：原版 DTX_1312 (1600×1200) 精靈村木棧道無縫配置
-const TOWN_CLAD_MAP = {
+const TOWN_RAIDIA_MAP = {
     id: 'raidia_tree_village',
     name: '樹上精靈村・雷蒂亞',
     width: 1600,
     height: 1200,
-    bgImage: 'assets/maps/raidia_day.png', // 對應原版 DTX_1312 完整底圖
-    spawnPoint: { x: 980, y: 569 },        // 玩家進入雷蒂亞中央廣場的預設出生點
+    bgImage: 'assets/maps/raidia_day.png',
+    spawnPoint: { x: 980, y: 569 },
     walkBounds: { minX: 0, maxX: 1590, minY: 241, maxY: 916 },
     walkablePolygon: [
         {x:937,y:247},{x:1032,y:342},{x:1074,y:340},{x:1125,y:371},{x:1172,y:398},{x:1256,y:413},{x:1294,y:432},{x:1360,y:448},{x:1380,y:452},{x:1468,y:484},
@@ -91,13 +91,13 @@ const TOWN_CLAD_MAP = {
         {x:747,y:277},{x:758,y:267},{x:766,y:248},{x:769,y:241},{x:778,y:246},{x:793,y:250},{x:800,y:252},{x:815,y:254},{x:844,y:252},{x:850,y:248},
         {x:857,y:246},{x:861,y:246},{x:868,y:249},{x:878,y:250},{x:887,y:253},{x:902,y:254},{x:903,y:255},{x:920,y:257},{x:929,y:254}
     ],
-
-    // 中央精靈雕像圓形障礙（已精準對齊右側雕像底座中心）
+    blockedPolygons: [
+        [ {x:616,y:426}, {x:620,y:448}, {x:635,y:476}, {x:666,y:472}, {x:697,y:460}, {x:721,y:452}, {x:731,y:445}, {x:736,y:423}, {x:737,y:410}, {x:720,y:396}, {x:709,y:391}, {x:683,y:401}, {x:680,y:379}, {x:676,y:368}, {x:659,y:370}, {x:653,y:381}, {x:656,y:393}, {x:653,y:418} ],
+        [ {x:819,y:318}, {x:839,y:329}, {x:857,y:345}, {x:869,y:348}, {x:882,y:355}, {x:895,y:362}, {x:906,y:370}, {x:920,y:376}, {x:930,y:382}, {x:953,y:386}, {x:972,y:371}, {x:968,y:334}, {x:973,y:323}, {x:961,y:317}, {x:949,y:290}, {x:943,y:268}, {x:931,y:264}, {x:905,y:299}, {x:892,y:297}, {x:873,y:280}, {x:862,y:275}, {x:849,y:269}, {x:829,y:270}, {x:823,y:281}, {x:812,y:307} ]
+    ],
     obstacles: [
         { x: 1085, y: 475, radius: 62 }
     ],
-
-    // 星夜精靈燈籠暖光光暈座標
     lanternCoords: [
         { x: 870, y: 406, radius: 130 },
         { x: 784, y: 582, radius: 130 },
@@ -105,18 +105,31 @@ const TOWN_CLAD_MAP = {
         { x: 1215, y: 599, radius: 130 },
         { x: 738, y: 830, radius: 130 }
     ],
-
-    // 互動目標清單（靠近互動半徑內按 F 鍵或滑鼠點擊互動）
     interactables: [
-        { id: 'npc_aizuwen', type: 'npc', name: '愛祖文', subtitle: '🔮 青木魔法店・鑑定', x: 726, y: 544, radius: 80, color: '#c084fc', handler: 'openNpcAizuwen',
-          sprite: { src: 'assets/npcs/raidia/aizuwen.png', scale: 0.82, anchorX: 65 } },
-        { id: 'npc_feiya', type: 'npc', name: '菲雅', subtitle: '⚖️ 青木魔法店・拍賣', x: 1128, y: 618, radius: 72, color: '#facc15', handler: 'openNpcFeiya',
-          sprite: { src: 'assets/npcs/raidia/feiya.png', scale: 0.92 } },
-        { id: 'npc_qiedeluo', type: 'npc', name: '挈德羅', subtitle: '⚒️ 雷蒂亞武器店', x: 946, y: 465, radius: 80, color: '#fb923c', handler: 'openNpcQiedeluo',
-          sprite: { src: 'assets/npcs/raidia/qiedeluo.png', scale: 0.82, anchorX: 134 } },
-        { id: 'npc_kalipa', type: 'npc', name: '卡麗帕', subtitle: '🏦 庫洛集散銀行', x: 993, y: 737, radius: 72, color: '#4ade80', handler: 'openNpcKalipa',
-          sprite: { src: 'assets/npcs/raidia/kalipa.png', scale: 0.92 } },
-        { id: 'portal_stage', type: 'portal', name: '雷蒂亞精靈傳送門', subtitle: '🌌 冒險關卡出征', x: 719, y: 804, radius: 85, color: '#38bdf8', handler: 'openStageSelectPage' }
+        {
+            id: 'npc_aizuwen', type: 'npc', name: '愛祖文', subtitle: '🔮 青木魔法店・鑑定',
+            x: 668, y: 480, sortOffsetY: -220, radius: 80, color: '#c084fc', handler: 'openNpcAizuwen',
+            sprite: { src: 'assets/npcs/raidia/aizuwen.png', scale: 0.82, anchorX: 65 }
+        },
+        {
+            id: 'npc_feiya', type: 'npc', name: '菲雅', subtitle: '⚖️ 青木魔法店・拍賣',
+            x: 1195, y: 572, radius: 72, color: '#facc15', handler: 'openNpcFeiya',
+            sprite: { src: 'assets/npcs/raidia/feiya.png', scale: 0.92 }
+        },
+        {
+            id: 'npc_qiedeluo', type: 'npc', name: '挈德羅', subtitle: '⚒️ 雷蒂亞武器店',
+            x: 928, y: 386, sortOffsetY: -220, radius: 80, color: '#fb923c', handler: 'openNpcQiedeluo',
+            sprite: { src: 'assets/npcs/raidia/qiedeluo.png', scale: 0.82, anchorX: 134 }
+        },
+        {
+            id: 'npc_kalipa', type: 'npc', name: '卡麗帕', subtitle: '🏦 庫洛集散銀行',
+            x: 966, y: 738, radius: 72, color: '#4ade80', handler: 'openNpcKalipa',
+            sprite: { src: 'assets/npcs/raidia/kalipa.png', scale: 0.92 }
+        },
+        {
+            id: 'portal_stage', type: 'portal', name: '雷蒂亞精靈傳送門', subtitle: '🌌 冒險關卡出征',
+            x: 719, y: 804, radius: 85, color: '#38bdf8', handler: 'openStageSelectPage'
+        }
     ]
 };
 

@@ -7,7 +7,7 @@ let loginPreviewFrame = null;
 let loginPreviewVersion = 0;
 
 function openLoginSelectScreen() {
-    if (typeof leaveTownClad === 'function') leaveTownClad();
+    if (typeof leaveTownRaidia === 'function') leaveTownRaidia();
     const stageView = document.getElementById('stage-select-view');
     if (stageView) stageView.style.display = 'none';
 
@@ -160,5 +160,5 @@ function confirmEnterTownFromLogin() {
     stopLoginPreview();
     if (typeof saveGame === 'function') saveGame();
     recordDevPlayCount('sessions');
-    if (typeof enterTownClad === 'function') enterTownClad();
+    if (typeof enterTownRaidia === 'function') enterTownRaidia();
 }

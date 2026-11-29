@@ -102,4 +102,11 @@ function collectFieldLoot(dt) {
 function collectSeed(amount) {
   runSeed += amount;
   damageTexts.push({ x: player.x, y: player.y - 28, txt: `💰+${amount}`, color: '#fde047', fontSize: 12, life: 0.45 });
+  const boyLv = (typeof ownedPassives !== 'undefined' && ownedPassives.boy_head_of_family) || 0;
+  if (boyLv > 0 && (player.boyHeadIcd || 0) <= 0 && player.hp < player.maxHp) {
+    player.boyHeadIcd = 0.80;
+    const healAmt = Math.max(1, Math.round(player.maxHp * 0.015));
+    player.hp = Math.min(player.maxHp, player.hp + healAmt);
+    damageTexts.push({ x: player.x, y: player.y - 44, txt: `💼+${healAmt}`, color: '#4ade80', fontSize: 12, life: 0.55 });
+  }
 }

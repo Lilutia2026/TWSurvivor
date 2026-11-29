@@ -51,8 +51,8 @@ function applyRaidiaBgm() {
 }
 
 // 初始化並進入樹上精靈村・雷蒂亞（keepPos = true 時保留按 F 互動當下座標）
-function enterTownClad(keepPos = false) {
-    const townView = document.getElementById('town-clad-view');
+function enterTownRaidia(keepPos = false) {
+    const townView = document.getElementById('town-raidia-view');
     if (!townView) return;
 
     ['login-select-view', 'stage-select-view'].forEach(id => {
@@ -87,13 +87,13 @@ function enterTownClad(keepPos = false) {
        syncTownViewportSize();
    
        if (!keepPos || !TOWN_STATE.hasSpawned) {
-           TOWN_STATE.player.x = TOWN_CLAD_MAP.spawnPoint.x;
-           TOWN_STATE.player.y = TOWN_CLAD_MAP.spawnPoint.y;
+           TOWN_STATE.player.x = TOWN_RAIDIA_MAP.spawnPoint.x;
+           TOWN_STATE.player.y = TOWN_RAIDIA_MAP.spawnPoint.y;
            TOWN_STATE.hasSpawned = true;
            const visW = TOWN_STATE.viewWidth / TOWN_STATE.zoom;
            const visH = TOWN_STATE.viewHeight / TOWN_STATE.zoom;
-           TOWN_STATE.camX = Math.max(0, Math.min(TOWN_CLAD_MAP.width - visW, TOWN_STATE.player.x - visW / 2));
-           TOWN_STATE.camY = Math.max(0, Math.min(TOWN_CLAD_MAP.height - visH, TOWN_STATE.player.y - visH / 2));
+           TOWN_STATE.camX = Math.max(0, Math.min(TOWN_RAIDIA_MAP.width - visW, TOWN_STATE.player.x - visW / 2));
+           TOWN_STATE.camY = Math.max(0, Math.min(TOWN_RAIDIA_MAP.height - visH, TOWN_STATE.player.y - visH / 2));
        }
    
     TOWN_STATE.player.targetX = null;
@@ -103,14 +103,14 @@ function enterTownClad(keepPos = false) {
     TOWN_STATE.activeTarget = null;
     MobileControls.setTownTarget(null);
 
-    if (!TOWN_STATE.bgImg && TOWN_CLAD_MAP.bgImage) {
+    if (!TOWN_STATE.bgImg && TOWN_RAIDIA_MAP.bgImage) {
         const img = new Image();
         img.onload = () => { TOWN_STATE.bgLoaded = true; };
         img.onerror = () => { TOWN_STATE.bgLoadFailed = true; };
-        img.src = TOWN_CLAD_MAP.bgImage;
+        img.src = TOWN_RAIDIA_MAP.bgImage;
         TOWN_STATE.bgImg = img;
     }
-    for (const item of TOWN_CLAD_MAP.interactables) {
+    for (const item of TOWN_RAIDIA_MAP.interactables) {
         const src = item.sprite?.src;
         if (!src || TOWN_STATE.npcImages.has(src)) continue;
         const image = new Image();
@@ -126,14 +126,14 @@ function enterTownClad(keepPos = false) {
 }
 
 // 離開雷蒂亞村莊
-function leaveTownClad() {
+function leaveTownRaidia() {
     TOWN_STATE.active = false;
     MobileControls.clear(true);
     if (TOWN_STATE.rafId) {
         cancelAnimationFrame(TOWN_STATE.rafId);
         TOWN_STATE.rafId = null;
     }
-    const townView = document.getElementById('town-clad-view');
+    const townView = document.getElementById('town-raidia-view');
     if (townView) townView.style.display = 'none';
 }
 
@@ -175,9 +175,9 @@ function syncTownViewportSize() {
     const { viewWidth, viewHeight, zoom: previousZoom } = TOWN_STATE;
     if (w !== viewWidth || h !== viewHeight || zoom !== previousZoom) {
         const visibleWidth = w / zoom, visibleHeight = h / zoom;
-        TOWN_STATE.camX = Math.max(0, Math.min(TOWN_CLAD_MAP.width - visibleWidth,
+        TOWN_STATE.camX = Math.max(0, Math.min(TOWN_RAIDIA_MAP.width - visibleWidth,
             TOWN_STATE.camX + (viewWidth / previousZoom - visibleWidth) / 2));
-        TOWN_STATE.camY = Math.max(0, Math.min(TOWN_CLAD_MAP.height - visibleHeight,
+        TOWN_STATE.camY = Math.max(0, Math.min(TOWN_RAIDIA_MAP.height - visibleHeight,
             TOWN_STATE.camY + (viewHeight / previousZoom - visibleHeight) / 2));
     }
     // 以 CSS 像素計算鏡頭和輸入，再依螢幕像素密度配置畫布。
@@ -237,7 +237,7 @@ function bindTownEvents() {
         const z = TOWN_STATE.zoom || 1;
         const mx = TOWN_STATE.mouseScreenX / z + TOWN_STATE.camX;
         const my = TOWN_STATE.mouseScreenY / z + TOWN_STATE.camY;
-        const b = TOWN_CLAD_MAP.walkBounds;
+        const b = TOWN_RAIDIA_MAP.walkBounds;
         TOWN_STATE.player.targetX = Math.max(b.minX, Math.min(b.maxX, mx));
         TOWN_STATE.player.targetY = Math.max(b.minY, Math.min(b.maxY, my));
         return { mx, my };
@@ -247,7 +247,7 @@ function bindTownEvents() {
         if (e.button !== 0 || e.sourceCapabilities?.firesTouchEvents || !TOWN_STATE.active || MobileControls.portrait || isAnyTownModalOpen()) return;
         e.preventDefault();
         const { mx, my } = recordTownMousePos(e);
-        for (const item of TOWN_CLAD_MAP.interactables) {
+        for (const item of TOWN_RAIDIA_MAP.interactables) {
             if (Math.hypot(TOWN_STATE.player.x - item.x, TOWN_STATE.player.y - item.y) > item.radius) continue;
             const sprite = getTownSpriteBounds(item);
             const clickedSprite = sprite && mx >= sprite.x && mx <= sprite.x + sprite.width &&
@@ -304,7 +304,7 @@ function updateTownPlayer(dt) {
     p.vx = 0; p.vy = 0;
     if (TOWN_STATE.isMouseDown && TOWN_STATE.mouseScreenX !== undefined) {
         const z = TOWN_STATE.zoom || 1;
-        const b = TOWN_CLAD_MAP.walkBounds;
+        const b = TOWN_RAIDIA_MAP.walkBounds;
         p.targetX = Math.max(b.minX, Math.min(b.maxX, TOWN_STATE.mouseScreenX / z + TOWN_STATE.camX));
         p.targetY = Math.max(b.minY, Math.min(b.maxY, TOWN_STATE.mouseScreenY / z + TOWN_STATE.camY));
     }
@@ -332,47 +332,57 @@ function updateTownPlayer(dt) {
     } else { p.walkTime = 0; }
 
            // 樹上精靈村・雷蒂亞 15 頂點多邊形木棧道碰撞 ＋ 中央雕像圓形障礙判定
-    const isPointInRaidiaPoly = (px, py) => {
-        const poly = TOWN_CLAD_MAP.walkablePolygon;
-        if (!Array.isArray(poly) || poly.length < 3) return true;
-        let inside = false;
-        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-            const xi = poly[i].x, yi = poly[i].y;
-            const xj = poly[j].x, yj = poly[j].y;
-            const intersect = ((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 0.00001) + xi);
-            if (intersect) inside = !inside;
-        }
-        return inside;
-    };
-
-    const resolveRaidiaCollision = (nx, ny) => {
-        let fx = p.x, fy = p.y;
-        // 分軸滑動檢測：沿木棧道懸崖邊緣移動時可平滑滑行不卡死
-        if (isPointInRaidiaPoly(nx, fy)) fx = nx;
-        if (isPointInRaidiaPoly(fx, ny)) fy = ny;
-
-        // 中央精靈雕像圓形碰撞推開
-        if (Array.isArray(TOWN_CLAD_MAP.obstacles)) {
-            for (const ob of TOWN_CLAD_MAP.obstacles) {
-                const dist = Math.hypot(fx - ob.x, fy - ob.y);
-                if (dist < ob.radius && dist > 0.001) {
-                    const pushX = ob.x + ((fx - ob.x) / dist) * ob.radius;
-                    const pushY = ob.y + ((fy - ob.y) / dist) * ob.radius;
-                    if (isPointInRaidiaPoly(pushX, pushY)) { fx = pushX; fy = pushY; }
+           const isPointInPolyArray = (px, py, poly) => {
+            if (!Array.isArray(poly) || poly.length < 3) return false;
+            let inside = false;
+            for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                const xi = poly[i].x, yi = poly[i].y;
+                const xj = poly[j].x, yj = poly[j].y;
+                const intersect = ((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 0.00001) + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        };
+    
+        const isPointInRaidiaPoly = (px, py) => {
+            const poly = TOWN_RAIDIA_MAP.walkablePolygon;
+            if (Array.isArray(poly) && poly.length >= 3 && !isPointInPolyArray(px, py, poly)) return false;
+            if (Array.isArray(TOWN_RAIDIA_MAP.blockedPolygons)) {
+                for (const bPoly of TOWN_RAIDIA_MAP.blockedPolygons) {
+                    if (isPointInPolyArray(px, py, bPoly)) return false;
                 }
             }
-        }
-        return { x: fx, y: fy };
-    };
-
-    const resolvedPos = resolveRaidiaCollision(nextX, nextY);
-    if (isPointInRaidiaPoly(resolvedPos.x, resolvedPos.y)) {
+            return true;
+        };
+    
+        const resolveRaidiaCollision = (nx, ny) => {
+            let fx = p.x, fy = p.y;
+            // 分軸滑動檢測：沿木棧道懸崖邊緣與櫃台禁行多邊形移動時可平滑滑行不卡死
+            if (isPointInRaidiaPoly(nx, fy)) fx = nx;
+            if (isPointInRaidiaPoly(fx, ny)) fy = ny;
+    
+            // 中央精靈雕像圓形碰撞推開
+            if (Array.isArray(TOWN_RAIDIA_MAP.obstacles)) {
+                for (const ob of TOWN_RAIDIA_MAP.obstacles) {
+                    const dist = Math.hypot(fx - ob.x, fy - ob.y);
+                    if (dist < ob.radius && dist > 0.001) {
+                        const pushX = ob.x + ((fx - ob.x) / dist) * ob.radius;
+                        const pushY = ob.y + ((fy - ob.y) / dist) * ob.radius;
+                        if (isPointInRaidiaPoly(pushX, pushY)) { fx = pushX; fy = pushY; }
+                    }
+                }
+            }
+            return { x: fx, y: fy };
+        };
+    
+        const resolvedPos = resolveRaidiaCollision(nextX, nextY);
+        if (isPointInRaidiaPoly(resolvedPos.x, resolvedPos.y)) {   
         p.x = resolvedPos.x;
         p.y = resolvedPos.y;
     } else {
         // 萬一因視窗卡頓或誤點出界，自動拉回最近的安全出生點
-        p.x = TOWN_CLAD_MAP.spawnPoint.x;
-        p.y = TOWN_CLAD_MAP.spawnPoint.y;
+        p.x = TOWN_RAIDIA_MAP.spawnPoint.x;
+        p.y = TOWN_RAIDIA_MAP.spawnPoint.y;
         p.targetX = null;
         p.targetY = null;
     }
@@ -381,15 +391,15 @@ function updateTownPlayer(dt) {
     const z = TOWN_STATE.zoom || 1;
     const viewW = TOWN_STATE.viewWidth / z;
     const viewH = TOWN_STATE.viewHeight / z;
-    const maxCamX = Math.max(0, TOWN_CLAD_MAP.width - viewW);
-    const maxCamY = Math.max(0, TOWN_CLAD_MAP.height - viewH);
+    const maxCamX = Math.max(0, TOWN_RAIDIA_MAP.width - viewW);
+    const maxCamY = Math.max(0, TOWN_RAIDIA_MAP.height - viewH);
     const targetCamX = Math.max(0, Math.min(maxCamX, p.x - viewW / 2));
     const targetCamY = Math.max(0, Math.min(maxCamY, p.y - viewH / 2));
     TOWN_STATE.camX += (targetCamX - TOWN_STATE.camX) * Math.min(1, dt * 10);
     TOWN_STATE.camY += (targetCamY - TOWN_STATE.camY) * Math.min(1, dt * 10);
 
     let nearest = null, minDist = Infinity;
-    for (const item of TOWN_CLAD_MAP.interactables) {
+    for (const item of TOWN_RAIDIA_MAP.interactables) {
         const d = Math.hypot(p.x - item.x, p.y - item.y);
         if (d <= item.radius && d < minDist) { minDist = d; nearest = item; }
     }
@@ -399,7 +409,7 @@ function updateTownPlayer(dt) {
 
 function drawTownScene() {
     const { ctx, canvas, viewWidth: viewW, viewHeight: viewH } = TOWN_STATE;
-    const W = TOWN_CLAD_MAP.width, H = TOWN_CLAD_MAP.height;
+    const W = TOWN_RAIDIA_MAP.width, H = TOWN_RAIDIA_MAP.height;
     const z = TOWN_STATE.zoom || 1;
     const isNight = getRaidiaNightMode();
     ctx.setTransform(canvas.width / viewW, 0, 0, canvas.height / viewH, 0, 0);
@@ -424,7 +434,7 @@ function drawTownScene() {
 
     ctx.drawImage(TOWN_STATE.bgImg, 0, 0, W, H);
 
-    const list = TOWN_CLAD_MAP.interactables.map(d => ({ kind: 'item', y: d.y, data: d }));
+    const list = TOWN_RAIDIA_MAP.interactables.map(d => ({ kind: 'item', y: d.y + (d.sortOffsetY || 0), data: d }));
     list.push({ kind: 'player', y: TOWN_STATE.player.y, data: TOWN_STATE.player });
     list.sort((a, b) => a.y - b.y);
 
@@ -441,7 +451,7 @@ function drawTownScene() {
             }
             const drewSprite = (typeof SpriteAnimManager !== 'undefined') &&
                 SpriteAnimManager.drawCharacter(ctx, charId, p.x, p.y, {
-                    isMoving, dirInfo: p.dirInfo, animationState: p.spriteAnimation, scale: 0.92
+                    isMoving, dirInfo: p.dirInfo, animationState: p.spriteAnimation, scale: 0.92, townPose: true
                 });
 
             if (!drewSprite) {
@@ -480,21 +490,21 @@ function drawTownScene() {
         }
     }
 
-    // 5. 【星夜光影與暖色精靈光暈】讀取 TOWN_CLAD_MAP.lanternCoords 渲染 1600×1200 精靈燈籠暖光
+    // 5. 【星夜光影與暖色精靈光暈】讀取 TOWN_RAIDIA_MAP.lanternCoords 渲染 1600×1200 精靈燈籠暖光
     if (isNight) {
         ctx.save();
         ctx.fillStyle = 'rgba(8, 15, 38, 0.48)';
         ctx.fillRect(0, 0, W, H);
 
         ctx.globalCompositeOperation = 'lighter';
-        const lanterns = Array.isArray(TOWN_CLAD_MAP.lanternCoords) ? TOWN_CLAD_MAP.lanternCoords : [];
+        const lanterns = Array.isArray(TOWN_RAIDIA_MAP.lanternCoords) ? TOWN_RAIDIA_MAP.lanternCoords : [];
         const lights = [
             { x: TOWN_STATE.player.x, y: TOWN_STATE.player.y - 20, r: 145, c: 'rgba(253, 224, 71, 0.22)' },
             ...lanterns.flatMap(lt => [
                 { x: lt.x, y: lt.y, r: lt.radius || 130, c: 'rgba(251, 191, 36, 0.36)' },
                 { x: lt.x, y: lt.y, r: Math.round((lt.radius || 130) * 0.38), c: 'rgba(254, 249, 195, 0.50)' }
             ]),
-            ...TOWN_CLAD_MAP.interactables.map(it => ({
+            ...TOWN_RAIDIA_MAP.interactables.map(it => ({
                 x: it.x, y: it.y - 20,
                 r: it.type === 'portal' ? 165 : 120,
                 c: it.type === 'portal' ? 'rgba(56, 189, 248, 0.26)' : 'rgba(253, 224, 71, 0.16)'
@@ -817,13 +827,13 @@ function openTownBagModal(resetScroll = false) {
             return `<div class="town-bag-row" data-bag-row="${index}">
                 <button class="town-bag-item" type="button" aria-pressed="false" title="${escapeTownText(wear.reason || '')}">
                   ${getTownEquipmentIcon(item, item.slot)}
-                  <strong style="color:${color}">${isLocked ? '🔒 ' : ''}${escapeTownText(title)}${item.tradable === false ? ' [綁]' : ''}</strong>
+                  <strong style="color:${color}">${escapeTownText(title)}${item.tradable === false ? ' [綁]' : ''}</strong>
                   <small>${status}</small>
                 </button>
-                <button class="town-small-button" type="button" data-bag-lock title="${isLocked ? '點擊解鎖裝備' : '點擊鎖定避免誤賣'}"
-                    style="padding:0 6px;${isLocked ? 'border-color:#facc15;color:#fde047;' : 'opacity:0.75;'}">${isLocked ? '🔒' : '🔓'}</button>
-                <button class="town-small-button town-bag-sell" type="button" ${isLocked ? 'disabled title="已鎖定，請先解鎖後再出售"' : `title="出售可獲得 ${fullPrice} Seed"`}
-                    aria-label="出售 ${escapeTownText(title)}">${isLocked ? '已鎖' : `賣 ${buttonPrice}`}</button>
+                <button class="town-small-button town-bag-lock" type="button" data-bag-lock aria-pressed="${isLocked}"
+                    aria-label="鎖定 ${escapeTownText(title)}" title="${isLocked ? '點擊解鎖' : '上鎖以防誤賣'}">${isLocked ? '已鎖' : '上鎖'}</button>
+                <button class="town-small-button town-bag-sell" type="button" ${isLocked ? 'disabled title="請先解鎖"' : `title="出售可獲得 ${fullPrice} Seed"`}
+                    aria-label="${isLocked ? '已鎖定，無法出售' : `出售 ${escapeTownText(title)}，可獲得 ${fullPrice} Seed`}">${isLocked ? '不可賣' : `賣 ${buttonPrice}`}</button>
             </div>`;
         }).join('');
     

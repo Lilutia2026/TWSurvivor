@@ -55,7 +55,7 @@ function getActiveSkillPool() {
     if (sk.reqJobTier && curJobTier < sk.reqJobTier) continue;
     if (Array.isArray(sk.reqChar) && !sk.reqChar.includes(cid)) continue;
     const skTags = Array.isArray(sk.skillTags) ? sk.skillTags : [];
-    const matchByTag = skTags.includes(id) || skTags.some(t => charTags.includes(t)) || charTags.includes(id);
+    const matchByTag = skTags.some(t => charTags.includes(t)) || charTags.includes(id);
     if ((skTags.length > 0 || charTags.length > 0) && !matchByTag) continue;
     if (Array.isArray(sk.reqWeaponTypes) && sk.reqWeaponTypes.length > 0) {
       if (!sk.reqWeaponTypes.includes(wType)) continue;

@@ -182,7 +182,43 @@ function update(dt) {
   if (bannerTimer > 0 && (bannerTimer -= dt) <= 0) document.getElementById('banner').style.display = 'none';
   if (player.thornsCd > 0) player.thornsCd -= dt;
   if (player.crimsonHeartIcd > 0) player.crimsonHeartIcd -= dt;
+  if (player.boyHeadIcd > 0) player.boyHeadIcd -= dt;
   if (player.cloakInvuln > 0) player.cloakInvuln -= dt;
+
+  // 🌑 暗蝕疫病：世代衰減（第0代 3.0s/傳2次 ➔ 第1代 1.5s/傳1次 ➔ 第2代 1.0s/不傳）與 70px 貼身接觸傳染
+  for (const e of enemies) {
+    if (!e || e.isDead) continue;
+    if ((e.darkImmuneTimer || 0) > 0) e.darkImmuneTimer = Math.max(0, e.darkImmuneTimer - dt);
+    if ((e.darkTimer || 0) > 0) {
+      e.darkTimer -= dt;
+      if (e.darkTimer <= 0) {
+        e.darkTimer = 0; e.darkDps = 0; e.darkGen = 0; e.darkSpreadLeft = 0;
+        e.darkImmuneTimer = 1.5; // 痊癒後 1.5s 免疫，防止來回反覆互傳
+      } else if ((e.darkSpreadLeft || 0) > 0 && (e.darkGen || 0) < 2) {
+        e.darkSpreadCd = (e.darkSpreadCd || 0.80) - dt;
+        if (e.darkSpreadCd <= 0) {
+          e.darkSpreadCd = 0.80;
+          let targetHost = null, minD = 70;
+          for (const cand of enemies) {
+            if (!cand || cand === e || cand.isDead || (cand.darkTimer || 0) > 0 || (cand.darkImmuneTimer || 0) > 0) continue;
+            const d = Math.hypot(cand.x - e.x, cand.y - e.y);
+            if (d <= minD) { minD = d; targetHost = cand; }
+          }
+          if (targetHost) {
+            e.darkSpreadLeft--;
+            const nextGen = (e.darkGen || 0) + 1;
+            targetHost.darkTimer = nextGen === 1 ? 1.5 : 1.0;
+            targetHost.darkDps = 0;
+            targetHost.darkGen = nextGen;
+            targetHost.darkSpreadLeft = nextGen === 1 ? 1 : 0;
+            targetHost.darkSpreadCd = 0.80;
+            lightnings.push({ x1: e.x, y1: e.y, x2: targetHost.x, y2: targetHost.y, life: 0.18, kind: 'dark_spread' });
+          }
+        }
+      }
+    }
+  }
+
   if (player.regen > 0) player.hp = Math.min(player.maxHp, player.hp + player.regen * dt);
 
   // 【紅月之誓】每秒消耗 0.6%×等級 當前生命（最低保留 1 HP，不直接致死）
@@ -206,9 +242,9 @@ function update(dt) {
          const e = enemies[i];
          if (!e || e.isDead || (e.statusImmuneTimer || 0) > 0) continue;
          if (Math.hypot(e.x - player.x, e.y - player.y) <= wRad + e.radius && Math.random() < (weakenLv * 0.06)) {
-           e.darkTimer = Math.max(e.darkTimer || 0, 3.0 * durMult);
-           e.darkDps = Math.max(e.darkDps || 0, sBase * 0.32 * resMult);
-         }
+          e.darkTimer = Math.max(e.darkTimer || 0, 3.0 * durMult);
+          e.darkDps = 0; e.darkGen = 0; e.darkSpreadLeft = 2; e.darkSpreadCd = 0.80;
+        }
        }
      }
    }
