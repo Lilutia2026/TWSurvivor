@@ -25,11 +25,11 @@ function collectFieldLoot(dt) {
       } else if (fi.kind === 'goldbag') {
         collectSeed(fi.val);
       } else if (fi.kind === 'bomb') {
-        slashes.push({ type: 'fireboom', x: player.x, y: player.y, range: Math.max(canvas.width, canvas.height) * 0.65, arc: Math.PI * 2, life: 0.45 });
+        slashes.push({ type: 'fireboom', x: player.x, y: player.y, range: Math.max(battleViewport.width, battleViewport.height) * 0.65, arc: Math.PI * 2, life: 0.45 });
         for (let i = enemies.length - 1; i >= 0; i--) {
           const m = enemies[i];
           if (!m || m.isDummy) continue;
-          if (Math.hypot(m.x - player.x, m.y - player.y) <= Math.max(canvas.width, canvas.height) * 0.72) {
+          if (Math.hypot(m.x - player.x, m.y - player.y) <= Math.max(battleViewport.width, battleViewport.height) * 0.72) {
             const isBossType = m.isElite || m.isMegaBoss || m.isFinalBoss;
             const bombDmg = isBossType ? Math.max(120, Math.round(m.maxHp * 0.25)) : (m.hp + 999);
             hitEnemy(i, bombDmg, { element: 'fire', noCrit: true });

@@ -262,11 +262,13 @@ function upgradeClassicHud() {
     } else if (c.kind === 'skill') {
       ownedSkills[c.id] ? ownedSkills[c.id].lv++ : (ownedSkills[c.id] = { lv: 1, evolved: false, disabled: false });
     } else if (c.kind === 'passive') {
-      ownedPassives[c.id] = (ownedPassives[c.id] || 0) + 1;
+      const previousLevel = ownedPassives[c.id] || 0;
+      ownedPassives[c.id] = previousLevel + 1;
       if (c.id === 'fastsword') { player.cdMult *= 0.97; player.bonusDoubleHit = (player.bonusDoubleHit || 0) + 0.025; }
       if (c.id === 'crimsonHeart') { player.bonusDoubleHit = (player.bonusDoubleHit || 0) + 0.025; }
       if (c.id === 'lanceCharge') { player.speedMult += 0.06; player.areaMult += 0.05; }
       if (c.id === 'bronzeBody') { const hpGain = Math.round(player.maxHp * 0.05); player.maxHp += hpGain; player.hp += hpGain; }
+      if (c.id === 'jineman_survivor') syncBattleSurvivorHealth(previousLevel);
       if (c.id === 'haste') player.cdMult *= 0.92;
       if (c.id === 'cdr') player.cdMult *= 0.95;
       if (c.id === 'guard') { /* 減傷由 getEffectivePhysReducePct / getEffectiveMagReducePct 動態讀取 */ }

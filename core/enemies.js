@@ -186,7 +186,7 @@ function spawnEnemy() {
 
   for (let n = 0; n < spawnCount; n++) {
     const ang = baseAng + (Math.random() - 0.5) * 0.85;
-    const dist = Math.max(canvas.width, canvas.height) * 0.62 + Math.random() * 60;
+    const dist = Math.max(battleViewport.width, battleViewport.height) * 0.62 + Math.random() * 60;
     const hp = Math.round((20 + mins * 8) * player.curseMult * stageHpScale);
     const mobName = mobPool[Math.floor(Math.random() * mobPool.length)];
     const cleanName = mobName.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '').trim();

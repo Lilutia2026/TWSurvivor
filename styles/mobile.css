@@ -7,8 +7,16 @@
   --screen-left: max(8px, env(safe-area-inset-left));
   --screen-right: max(8px, env(safe-area-inset-right));
 }
-.mobile-layout #gameCanvas { width: 100vw; height: 100vh; height: 100dvh; }
+#gameCanvas { width: 100vw; height: 100vh; height: 100dvh; }
+.mobile-layout { -webkit-tap-highlight-color: transparent; }
+.mobile-layout #gameCanvas, .mobile-layout #town-canvas, .mobile-layout #hud, .mobile-layout #sandboxUiLayer {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 .mobile-layout #gameCanvas, .mobile-layout #town-canvas { touch-action: none; }
+.mobile-layout #hud button, .mobile-layout #sandboxUiLayer button, .mobile-layout #sandboxUiLayer select,
+.mobile-layout .mobile-card-confirm { touch-action: manipulation; }
 .mobile-layout #mobile-joystick:not([hidden]) {
   display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; pointer-events: none; z-index: 940;
 }
@@ -55,7 +63,13 @@
 .mobile-layout #banner { top: 65px; max-width: 80vw; padding: 6px 12px; font-size: 12px; pointer-events: none; }
 .mobile-layout #sandboxControlPanel { top: auto !important; bottom: var(--screen-bottom); right: var(--screen-right) !important; }
 .mobile-layout #sandboxControlPanel button, .mobile-layout #sandboxControlPanel select { min-height: 34px; }
-.mobile-layout #sandboxDpsBox { display: none; }
+.mobile-layout #sandboxDpsBox {
+  top: calc(var(--screen-top) + 66px) !important;
+  left: var(--screen-left) !important;
+  width: min(210px, 45vw) !important;
+  padding: 6px 8px !important;
+  overflow-wrap: anywhere;
+}
 .mobile-layout .panel { max-height: calc(100dvh - var(--screen-top) - var(--screen-bottom)); overflow-y: auto; }
 .mobile-layout #npc-modal-box[data-panel=""] button:not(.town-modal-close) { min-height: 40px; }
 .mobile-layout #pauseModal .panel { padding: 10px; }

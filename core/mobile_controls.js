@@ -103,6 +103,9 @@ const MobileControls = (() => {
 
   function bindCanvas(id, canStart) {
     const target = document.getElementById(id);
+    for (const type of ['contextmenu', 'selectstart', 'dblclick']) {
+      target.addEventListener(type, event => { if (coarse.matches) event.preventDefault(); });
+    }
     target.addEventListener('pointerdown', event => start(event, canStart));
     target.addEventListener('pointermove', move);
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {

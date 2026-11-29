@@ -2,13 +2,20 @@
 // core/render.js — Canvas 2D 畫面渲染引擎與頂部 HUD 數值同步
 // ============================================================================
 
+function syncBattleHealthHud() {
+  document.getElementById('hpBar').style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+  document.getElementById('hpNumText').textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+}
+
 // [第 1 段：背景網格、領域、掉落物、怪物與射彈渲染（第 1 ～ 80 行）]
 function draw() {
-    ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const ox = canvas.width / 2 - player.x, oy = canvas.height / 2 - player.y;
+    const { width, height } = battleViewport;
+    ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, width, height);
+    const ox = width / 2 - player.x, oy = height / 2 - player.y;
     ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
-    for (let x = ox % 80; x < canvas.width; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
-    for (let y = oy % 80; y < canvas.height; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+    for (let x = ox % 80; x < width; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke(); }
+    for (let y = oy % 80; y < height; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke(); }
     ctx.save(); ctx.translate(ox, oy);
     const provokeLvRender = (typeof ownedPassives !== 'undefined' && ownedPassives.provoke) || 0;
     if (provokeLvRender > 0) {
@@ -498,8 +505,7 @@ if (player.shield > 0) { ctx.strokeStyle = 'rgba(56,189,248,0.85)'; ctx.lineWidt
 damageTexts.forEach(t => { ctx.fillStyle = t.color; ctx.font = `bold ${t.fontSize || 14}px sans-serif`; ctx.fillText(t.txt, t.x, t.y); });
 ctx.restore();
 document.getElementById('lvText').textContent = `LV.${player.lv}`;
-document.getElementById('hpBar').style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
-document.getElementById('hpNumText').textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+syncBattleHealthHud();
 document.getElementById('expBar').style.width = `${Math.min(100, (player.exp / player.nextExp) * 100)}%`;
 document.getElementById('expNumText').textContent = `EXP ${Math.floor((player.exp / player.nextExp) * 100)}%`;
 

@@ -308,7 +308,7 @@ function getTotalStats() {
   return total;
 }
 
-function getDerivedCombatStats() {
+function getDerivedCombatStats(jinemanLevel) {
   const st = getTotalStats();
   const variant = typeof getCurrentCharVariant === 'function' ? getCurrentCharVariant() : { initHp: 200 };
   const sCap = Math.min(255, st.S), hCap = Math.min(255, st.H), iCap = Math.min(255, st.I);
@@ -321,7 +321,7 @@ function getDerivedCombatStats() {
   const passiveDoubleHit = (typeof player !== 'undefined' && player.bonusDoubleHit) ? player.bonusDoubleHit : 0;
   const pCrestLv = (typeof ownedPassives !== 'undefined' && ownedPassives.powerCrest) || 0;
   const bBodyLv = (typeof ownedPassives !== 'undefined' && ownedPassives.bronzeBody) || 0;
-  const jinemanLv = (typeof ownedPassives !== 'undefined' && ownedPassives.jineman_survivor) || 0;
+  const jinemanLv = jinemanLevel ?? ((typeof ownedPassives !== 'undefined' && ownedPassives.jineman_survivor) || 0);
   const priestLv = (typeof ownedPassives !== 'undefined' && ownedPassives.sword_priest) || 0;
   const iceSealLv = (typeof ownedPassives !== 'undefined' && ownedPassives.ice_seal) || 0;
   const redMoonLv = (typeof ownedPassives !== 'undefined' && ownedPassives.red_moon_oath) || 0;

@@ -4,18 +4,24 @@
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
+const battleViewport = { width: 960, height: 540 };
 function resize() {
-  const mobile = MobileControls.enabled;
-  const rect = mobile && document.documentElement.classList.contains('mobile-layout') ? canvas.getBoundingClientRect() : null;
-  const width = rect?.width || window.innerWidth;
-  const height = rect?.height || window.innerHeight;
+  const rect = canvas.getBoundingClientRect();
+  const width = rect.width || window.innerWidth;
+  const height = rect.height || window.innerHeight;
   // 小螢幕縮小畫面比例，保留至少 960 × 540 的世界視野供畫面內索敵使用。
-  const scale = mobile ? Math.min(1, width / 960, height / 540) : 1;
-  canvas.width = Math.round(width / scale);
-  canvas.height = Math.round(height / scale);
+  const scale = MobileControls.enabled ? Math.min(1, width / 960, height / 540) : 1;
+  battleViewport.width = width / scale;
+  battleViewport.height = height / scale;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const pixelWidth = Math.max(1, Math.round(width * dpr));
+  const pixelHeight = Math.max(1, Math.round(height * dpr));
+  if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+  if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
   if (battleSceneActive) draw();
 }
 window.addEventListener('resize', resize);
+new ResizeObserver(resize).observe(canvas);
 
 const ACTIVE_SKILLS = getActiveSkillPool();
 const MAX_ACTIVE_SKILLS = 5;
@@ -47,6 +53,13 @@ const INITIAL_BATTLE_PLAYER = {
   dropRateMult: 1.0, expMult: 1.0, curseMult: 1.0, seedMult: 1.0, angelUsed: false
 };
 const player = { ...INITIAL_BATTLE_PLAYER };
+
+function syncBattleSurvivorHealth(previousLevel) {
+  const gainedHp = getDerivedCombatStats().maxHp - getDerivedCombatStats(previousLevel).maxHp;
+  player.maxHp += gainedHp;
+  player.hp = Math.min(player.maxHp, player.hp + Math.max(0, gainedHp));
+  syncBattleHealthHud();
+}
 
 // 計算實際冷卻倍率（套用全域冷卻縮減 65% 硬上限，最低保留 0.35x 冷卻）
 function getEffectiveCdMult(extraFactor = 1.0) {
@@ -139,11 +152,11 @@ let battleClickTarget = null;
 
 function recordBattleMousePos(e) {
   const rect = canvas.getBoundingClientRect();
-  mouseScreenX = (e.clientX - rect.left) * canvas.width / rect.width;
-  mouseScreenY = (e.clientY - rect.top) * canvas.height / rect.height;
+  mouseScreenX = (e.clientX - rect.left) * battleViewport.width / rect.width;
+  mouseScreenY = (e.clientY - rect.top) * battleViewport.height / rect.height;
   battleClickTarget = {
-    x: player.x + (mouseScreenX - canvas.width / 2),
-    y: player.y + (mouseScreenY - canvas.height / 2)
+    x: player.x + (mouseScreenX - battleViewport.width / 2),
+    y: player.y + (mouseScreenY - battleViewport.height / 2)
   };
 }
 
@@ -235,8 +248,8 @@ function update(dt) {
   }
   if (isMouseMoving) {
     battleClickTarget = {
-      x: player.x + (mouseScreenX - canvas.width / 2),
-      y: player.y + (mouseScreenY - canvas.height / 2)
+      x: player.x + (mouseScreenX - battleViewport.width / 2),
+      y: player.y + (mouseScreenY - battleViewport.height / 2)
     };
   }
   if (mx || my) {

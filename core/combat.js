@@ -495,7 +495,7 @@ function getSkillRawDmg(id, lv, evolved) {
     }
 
     function getVisibleSkillTargets(maxDist) {
-      const halfWidth = canvas.width / 2, halfHeight = canvas.height / 2;
+      const halfWidth = battleViewport.width / 2, halfHeight = battleViewport.height / 2;
       return enemies.filter(e => {
         const dx = e.x - player.x, dy = e.y - player.y;
         return !e.isDead && Math.abs(dx) <= halfWidth && Math.abs(dy) <= halfHeight && Math.hypot(dx, dy) <= maxDist;
