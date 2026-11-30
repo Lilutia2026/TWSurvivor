@@ -1,10 +1,6 @@
 // 波里斯．貞奈曼（小波）專屬技能與輔助庫（V3.2 統一大卡池雙向標籤架構・共 16 張卡片）
 const BORIS_PASSIVES = {
-    dark_weaken: {
-        name: '🌑 衰弱術', skillTags: ['dark_weaken'], maxLv: 5,
-        desc: '周身展開暗黑光環，範圍內敵人承受全傷 +4%/級（滿級 +20%）；每 0.33 秒發動一次獨立檢定（每級 +6%，滿級 30%）附加【暗蝕】，光環半徑每級擴大'
-      },  
-    guardian_warrior: {
+  guardian_warrior: {
       name: '🛡️ 護衛武士', reqChar: ['boris'], skillTags: ['boris_unique'], maxLv: 5,
       desc: '每級全技能最終傷害 +5%（滿級 +25%），物理減傷 +2%、魔法減傷 +2%（滿級雙減傷各 +10%）'
     },
@@ -31,19 +27,7 @@ const BORIS_PASSIVES = {
   };
   
   const BORIS_SKILLS = {
-    // === 一轉專屬與共有主動池（LV.8 / LV.10） ===
-    earth_slash: {
-      name: '大地裂斬', icon: '⛰️', evoName: '爆怒地烈破', evoIcon: '🌋',
-      skillTags: ['earth_slash'], reqWeaponTypes: ['tachi', 'greatsword', 'blade'],
-      type: 'physical', element: 'physical', statusTags: [], statTags: ['H', 'S'], behaviorTags: ['melee', 'aoe'], maxLv: 8,
-      baseDmg: 22, perLv: 8, baseCd: 1.15, canEvolve: true, reqPassive: 'guardian_warrior', evoSkillId: 'earth_quake',
-      evoByChar: {
-        maximin: { reqPassive: 'sword_wind_resonance', evoSkillId: 'azure_dragon', evoName: '青龍怒哮', evoIcon: '🐉' }
-      },
-      disableWhenEvo: true,
-      evoDesc: '【劍技・物理・H+S・近戰・範圍】以鎖定目標為中心震出深黃色圓形地裂雙段重擊，檢定附加【破甲】，對【破甲】目標暴擊傷害額外 +15%～25%。',
-      desc: '【劍技・物理・H+S・近戰・範圍】鎖定最近敵人落點依序滑出兩刀，在目標腳下交錯震開成 X 型雙段深黃地裂；LV.4 範圍擴大 +25%，LV.8 附帶【破甲】檢定。'
-    },
+    // === 波里斯專屬主動池 ===
     ice_strike: {
       name: '冰擊斬', icon: '❄️', evoName: '極寒冰擊斬', evoIcon: '💠',
       reqChar: ['boris'], skillTags: ['boris_unique'], reqWeaponTypes: ['tachi', 'greatsword', 'blade'],
@@ -52,13 +36,7 @@ const BORIS_PASSIVES = {
       evoDesc: '【刀技・物理・冰・I+H・近戰・範圍】藍色雨刷式雙向橫掃並散射 4～6 枚無傷害追蹤寒霜彈高機率疊加【寒氣】；命中【凍結】目標造成純單體碎冰額外傷害。',
       desc: '【刀技・物理・冰・I+H・近戰・範圍】朝目標方向一刀向左、一刀向右雨刷式來回橫掃藍色寒霜刀光並機率附加【寒氣】；LV.4 範圍擴大 +20%，LV.6 掃擊末端射出 2 枚冰錐。'
     },
-    dark_curse: {
-      name: '暗咒術', icon: '🌑',
-      skillTags: ['dark_curse'], reqWeaponTypes: ['tachi', 'greatsword', 'blade'],
-      type: 'magic', element: 'dark', statusTags: ['dark'], statTags: ['INT', 'MR'], behaviorTags: ['ranged'], maxLv: 10,
-      baseDmg: 26, perLv: 9, baseCd: 1.30, canEvolve: false,
-      desc: '【黑魔・魔法・暗・INT+MR・遠程】鎖定 2～4 名敵人降下單體暗黑咒印造成暗屬性傷害並附加【暗蝕】，檢測目標本身已帶異常狀態時額外發動 75% 單體暗影追擊。'
-    },
+
     // === 一轉武器專屬超武（方案 A・上限 LV.3） ===
     earth_quake: {
         name: '爆怒地烈破', icon: '🌋', reqChar: ['boris'], skillTags: ['boris_unique'], reqWeaponTypes: ['tachi'],
@@ -145,8 +123,10 @@ const BORIS_PASSIVES = {
   
     if (id === 'ice_strike') {
       const range = 148 * (st.lv >= 4 ? 1.20 : 1.0) * areaFactor, arc = 1.95;
-      const target = findTargetEnemy(range + 180, tMode);
-      const aim = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facingAngle;
+      const lockRange = range + 60;
+      const target = findTargetEnemy(lockRange, tMode, getVisibleSkillTargets(lockRange));
+      if (!target) { sk.timer = 0; return true; }
+      const aim = Math.atan2(target.y - player.y, target.x - player.x);
       const iceCs = st.lv >= 4 ? { ...cs, statusChanceBonus: (cs.statusChanceBonus || 0) + 0.10 } : cs;
       for (let s = 0; s < 2; s++) {
         const dir = s === 0 ? -1 : 1;
@@ -156,7 +136,7 @@ const BORIS_PASSIVES = {
             element: 'ice', isPhysSkill: true, isBorisIceEvo: true, onTargetHit: (e) => applyStatusTagsOnHit(e, ['ice'], spellBase, cs, { isMelee: true })
           });
   
-          if (st.lv >= 6) {
+          if (st.lv >= 6 && target) {
             const ca = aim + dir * 0.26;
             projectiles.push({ type: 'ice', elem: 'ice', skillId: 'ice_strike_cone', isPhysSkill: true, x: player.x, y: player.y, vx: Math.cos(ca) * 580, vy: Math.sin(ca) * 580, radius: 9 * areaFactor, dmg: rawDmg * 0.65, pierce: 2, life: 0.65, hitSet: new Set() });
           }
@@ -206,8 +186,11 @@ const BORIS_PASSIVES = {
         sk.timer = sk.baseCd * cdFactor; return true;
       }
       if (id === 'ice_strike_evo') {
-        const range = 180 * (1 + (st.lv - 1) * 0.15) * areaFactor, arc = 2.05, target = findTargetEnemy(range + 200, tMode);
-        const aim = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facingAngle;
+        const range = 180 * (1 + (st.lv - 1) * 0.15) * areaFactor, arc = 2.05;
+        const lockRange = range + 60;
+        const target = findTargetEnemy(lockRange, tMode, getVisibleSkillTargets(lockRange));
+        if (!target) { sk.timer = 0; return true; }
+        const aim = Math.atan2(target.y - player.y, target.x - player.x);
         const bolts = 3 + st.lv;
         for (let s = 0; s < 2; s++) {
           const dir = s === 0 ? -1 : 1;
@@ -220,17 +203,18 @@ const BORIS_PASSIVES = {
           };
           if (s === 0) fn(); else delayedActions.push({ delay: 0.16, fn });
         }
-        const cands = enemies.filter(e => !e.isDead && Math.hypot(e.x - player.x, e.y - player.y) <= 460);
-        for (let b = 0; b < bolts; b++) {
-          const le = cands.length > 0 ? cands[b % cands.length] : null;
-          const a = le ? Math.atan2(le.y - player.y, le.x - player.x) : (aim + (b - (bolts - 1) / 2) * 0.24);
+        const cands = getVisibleSkillTargets(460);
+        for (let b = 0; b < bolts && cands.length > 0; b++) {
+          const le = cands[b % cands.length];
+          const a = Math.atan2(le.y - player.y, le.x - player.x);
           projectiles.push({ type: 'ice', elem: 'ice', skillId: 'boris_frost_stacker', noDamageStackOnly: true, x: player.x, y: player.y, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, radius: 8 * areaFactor, dmg: 0, pierce: 1, life: 0.95, hitSet: new Set() });
         }
         sk.timer = sk.baseCd * cdFactor; return true;
       }
       if (id === 'shadow_sword') {
-        const range = 152 * areaFactor, arc = 1.90, target = findTargetEnemy(range + 220, tMode);
-        const aim = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facingAngle;
+        const range = 152 * areaFactor, arc = 1.90, target = findTargetEnemy(range + 60, tMode, getVisibleSkillTargets(range + 60));
+        if (!target) { sk.timer = 0; return true; }
+        const aim = Math.atan2(target.y - player.y, target.x - player.x);
         const rLen = range * 1.30 * (1 + (st.lv - 1) * 0.15), rW = 46 * areaFactor, cMult = 0.60 + st.lv * 0.10;
         const lockX = target ? target.x : (player.x + Math.cos(aim) * (rLen * 0.55));
         const lockY = target ? target.y : (player.y + Math.sin(aim) * (rLen * 0.55));
@@ -263,6 +247,8 @@ const BORIS_PASSIVES = {
 
       if (id === 'sky_earth_wave') {
         const rads = new Array(115 + st.lv * 15, 165 + st.lv * 20, 215 + st.lv * 25), hits = new Array(1, 1, 2);
+        const maxR = rads[2] * areaFactor;
+        if (!findTargetEnemy(maxR + 30, tMode, getVisibleSkillTargets(maxR + 30))) { sk.timer = 0; return true; }
         for (let w = 0; w < 3; w++) {
           const fn = () => {
             const r = rads[w] * areaFactor; slashes.push({ type: 'boris_earth_circle', x: player.x, y: player.y, range: r, arc: Math.PI * 2, life: 0.30, maxLife: 0.30 });
@@ -279,7 +265,9 @@ const BORIS_PASSIVES = {
       }
       if (id === 'ice_breaker' || id === 'inherited_sword') {
         const isIce = id === 'ice_breaker', range = (isIce ? 210 : 165) * (1 + (st.lv - 1) * 0.15) * areaFactor;
-        const target = findTargetEnemy(range + 200, tMode), aim = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facingAngle;
+        const target = findTargetEnemy(range + 60, tMode, getVisibleSkillTargets(range + 60));
+        if (!target) { sk.timer = 0; return true; }
+        const aim = Math.atan2(target.y - player.y, target.x - player.x);
         const steps = isIce ? 3 : 5, mults = isIce ? new Array(1, 1, 1) : new Array(0.75, 0.85, 0.95, 1.05, st.lv >= 3 ? 1.50 : (st.lv >= 2 ? 1.35 : 1.20));
         for (let s = 0; s < steps; s++) {
           const fn = () => {
@@ -299,4 +287,3 @@ const BORIS_PASSIVES = {
       }
       return false;
     }
-    

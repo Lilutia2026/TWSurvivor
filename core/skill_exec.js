@@ -2,7 +2,12 @@
 // core/skill_exec.js — 主動技能發射器與技能狀態動態計算
 // ============================================================================
 
-const TARGETED_ELEMENTAL_SKILLS = new Set(['fire2', 'fire4', 'fire5', 'ice4', 'ice5', 'thunder4', 'thunder5']);
+function getElementalImpact(target, spread) {
+  if (!spread) return target;
+  const x = target.x + (Math.random() - 0.5) * spread;
+  const y = target.y + (Math.random() - 0.5) * spread;
+  return isPointInBattleViewport(x, y) ? { x, y } : target;
+}
 
 function getBonusSkillProjectiles(tags = [], stats) {
   return (tags.includes('射彈') || tags.includes('projectile')) ? (stats.extraProj || 0) : 0;
@@ -75,7 +80,12 @@ function getPassiveGainText(id, lv) {
       capriccio:        `元素共鳴觸發傷害 +${14 * lv}%、異常狀態持續時間 +${8 * lv}%`,
       sword_wind_resonance:`太刀與劍技系最終傷害 +${7 * lv}%、無視減傷抗性 +${5 * lv}%`,
       cursed_magic_sword:`目標每帶 1 種異常增傷 +${6 * lv}%（HP ≤ 40% 再 +${8 * lv}%，承傷 +${3 * lv}%）`,
-      slapstick_pair:   `移速 +${5 * lv}%、近戰與風系範圍 +${6 * lv}%｜對【鎌鼬/感電】目標暴傷 +${12 * lv}%`
+      slapstick_pair:   `移速 +${5 * lv}%、近戰與風系範圍 +${6 * lv}%｜對【鎌鼬/感電】目標暴傷 +${12 * lv}%`,
+      shadow_edge:      `全技能暴擊率 +${4 * lv}%、暴擊傷害 +${8 * lv}%`,
+      assassination:    `暴擊傷害 +${10 * lv}%｜S+H 雙修技能命中時 ${4 * lv}% 機率召喚緋紅影分身補斬（55% 物理傷）`,
+      thunder_step:     `物理技能最終傷害 +${5 * lv}%、近戰與範圍技能範圍 +${5 * lv}%`,
+      leaf_ninja:       `移動速度 +${6 * lv}%、雙減傷各 +${2 * lv}%｜受重擊或致命傷觸發替身木樁無敵 1.5s（冷卻 ${(30 - (lv - 1) * 3).toFixed(1)}s）`,
+      smoke_screen:     `每 ${(4.5 - (lv - 1) * 0.3).toFixed(1)}s 投擲 3.0s 屬性煙幕（減速 20%、每 0.33s 以 ${6 * lv}% 機率依武器附加【寒氣/暗蝕/感電】）`
     };
     return map[id] || '';
   }
@@ -85,6 +95,10 @@ function getPassiveGainText(id, lv) {
       ? (sk.dmgCurve[Math.min(sk.dmgCurve.length - 1, nextLv - 1)] - sk.dmgCurve[Math.max(0, nextLv - 2)])
       : sk.perLv;
     const gains = [`基礎傷害 +${stepDmg}`];
+    const skillState = ownedSkills[id];
+    const currentPct = getEvolvedDamagePercent(skillState, nextLv - 1);
+    const nextPct = getEvolvedDamagePercent(skillState, nextLv);
+    if (nextPct > currentPct) gains.push(`昇華傷害回升至 ${nextPct}%`);
     if (nextLv === 4) {
       if (id === 'aurorathrust') gains.push('突刺距離 +25%、光束寬度 +15%');
       if (id === 'renga') gains.push('升級為前方扇形 3 連斬、範圍 +15%');
@@ -234,6 +248,26 @@ function getPassiveGainText(id, lv) {
     if (id === 'poison_slash_evo') gains.push('三連斬與劇毒霧氣跳傷大幅提升');
     if (id === 'full_moon') gains.push('滿月斬單刀倍率提升（最多 6 刀獨立斬擊）');
     if (id === 'petal_vortex') gains.push('花瓣風暴範圍與 4 段連斬倍率提升');
+    if (id === 'sword_qi') {
+      gains.push('突刺射程小幅延長');
+      if (nextLv === 4) gains.push('冷卻縮短至 0.68s、劍氣寬度 +15%');
+      if (nextLv === 7) gains.push('冷卻縮短至 0.60s、暴擊率 +10%');
+    }
+    if (id === 'pierce_qi') gains.push('高壓氣砲射程擴大、單體獨立檢定 2x～4x 高倍氣勁觸發率 +5%');
+    if (id === 'kunai_throw') {
+      if (nextLv === 2 || nextLv === 4 || nextLv === 5 || nextLv === 7 || nextLv === 8) gains.push('分頭遞進連射苦無 +1 發');
+      if (nextLv === 5) gains.push('基礎暴擊率提升至 +15%');
+    }
+    if (id === 'shadow_clone') {
+      if (nextLv === 2) gains.push('同時現身影分身增至 4 名');
+      if (nextLv === 3) gains.push('影分身單體斬擊傷害大幅提升');
+    }
+
+    if (id === 'thunder_fang') gains.push('雙斧交叉斬與地面電流軌跡傷害大幅提升');
+    if (id === 'shuriken_throw') {
+      if (nextLv === 3 || nextLv === 5 || nextLv === 7) gains.push('鎖定直擊手裡劍上限 +1 枚');
+    }
+
     return gains.join('、');
   }
 
@@ -258,7 +292,7 @@ function getPassiveGainText(id, lv) {
       const ice = getIceCrystalStats(lv, sk.iceCrystal);
       const bonus = getBonusSkillProjectiles(sk.behaviorTags, getDerivedCombatStats());
       parts.push(`寒冰球 ${ice.orbCount + bonus} 顆${bonus ? `（基礎 ${ice.orbCount} ＋ 額外 ${bonus}）` : ''}，每次碾壓為冰晶術基傷的 ${Math.round(ice.crushDamageMult * 100)}%`);
-      parts.push(`有敵人時，每顆寒冰球約 ${ice.firstScatterDelay.toFixed(2)} 秒後首次散射，之後每 ${ice.scatterInterval.toFixed(2)} 秒發射 1 顆冰彈，傷害為冰彈術 LV.${ownedSkills.ice1?.lv || 1} 基傷的 ${Math.round(ice.scatterDamageMult * 100)}%`);
+      parts.push(`畫面內有敵人時，每顆寒冰球約 ${ice.firstScatterDelay.toFixed(2)} 秒後首次散射，之後每 ${ice.scatterInterval.toFixed(2)} 秒發射 1 顆冰彈，傷害為冰彈術 LV.${ownedSkills.ice1?.lv || 1} 基傷的 ${Math.round(ice.scatterDamageMult * 100)}%`);
     }
     if (id === 'fire4' || id === 'ice4') parts.push(`單次召喚 ${1 + Math.floor(lv / 3)} 顆隕石`);
     if (id === 'thunder1') parts.push(`單次落下 ${3 + Math.floor(lv / 2)} 道單體落雷`);
@@ -356,7 +390,7 @@ function getPassiveGainText(id, lv) {
     }
     if (id === 'red_dragon_sky') parts.push(`喚出 ${lv >= 3 ? 3 : 2} 條赤蓮神龍範圍轟炸`);
     if (id === 'earth_slash') parts.push(`鎖定落點 X 型雙段深黃地裂（長度 +${Math.round((lv - 1) * (50 / 7))}%）${lv >= 8 ? '｜附帶【破甲】檢定' : ''}`);
-    if (id === 'ice_strike') parts.push(`藍色雨刷式左右雙向橫掃${lv >= 4 ? '｜範圍+20%、寒氣率+10%' : ''}${lv >= 6 ? '｜末端射 2 冰錐' : ''}`);
+    if (id === 'ice_strike') parts.push(`藍色雨刷式左右雙向橫掃${lv >= 4 ? '｜範圍+20%、寒氣率+10%' : ''}${lv >= 6 ? '｜畫面內有目標時，末端射 2 冰錐' : ''}`);
     if (id === 'dark_curse') parts.push(`鎖定 ${lv >= 8 ? 4 : (lv >= 4 ? 3 : 2)} 名敵人單體降咒＋異常目標追加 75% 單體暗影追擊`);
     if (id === 'earth_quake') parts.push(`鎖定目標圓形深黃地裂 2 段重擊（範圍 +${(lv - 1) * 15}%）｜對【破甲】目標暴傷 +${10 + lv * 5}%`);
     if (id === 'ice_strike_evo') parts.push(`藍色雨刷雙掃＋散射 ${3 + lv} 枚無傷追蹤寒霜彈｜【凍結】目標單體碎冰傷 +${80 + lv * 20}%`);
@@ -370,7 +404,26 @@ function getPassiveGainText(id, lv) {
     if (id === 'poison_slash_evo') parts.push(`突刺＋雙交叉橫斬三連擊｜命中【暗蝕】引爆 2.0s 毒霧（0.33s/跳）`);
     if (id === 'full_moon') parts.push(`滿月圓形範圍一刀切開，最多 6 刀獨立斬擊（單體疊加遞減 20%、固定暴率+15%）`);
     if (id === 'petal_vortex') parts.push(`櫻青花瓣風渦周身 4 段高速花刃連斬清場`);
+    if (id === 'sword_qi') parts.push(`窄圓錐全段 100% 突刺氣刃${lv >= 4 ? '｜寬度+15%' : ''}${lv >= 7 ? '｜暴率+10%' : ''}`);
+    if (id === 'pierce_qi') parts.push(`超長無限穿透氣砲（全段 100% 傷｜單體獨立 ${45 + lv * 5}% 機率觸發 2x～4x 倍增爆發）`);
+    if (id === 'kunai_throw') {
+      const kCount = lv >= 8 ? 6 : (lv >= 7 ? 5 : (lv >= 5 ? 4 : (lv >= 4 ? 3 : (lv >= 2 ? 2 : 1))));
+      parts.push(`分頭遞進連射 ${kCount} 發苦無（可被攔截、目標不足時集中射擊｜基礎暴率 +${lv >= 5 ? 15 : 10}%）`);
+    }
+    if (id === 'shadow_clone') {
+      const cCount = lv >= 2 ? 4 : 3;
+      parts.push(`同時現身 ${cCount} 名影分身停頓後穿身 180° 純單體齊斬（每擊殺 1 名敵人補充 1 名影分身追斬，最多追加 2 輪）`);
+    }
+
+    if (id === 'thunder_fang') parts.push(`2 道貼地紫電交叉斬 ＋ 第 3 刀 230px 紫電月牙波（留下 1.0s 電流軌跡）`);
+    if (id === 'shuriken_throw') {
+      const sCount = lv >= 7 ? 5 : (lv >= 5 ? 4 : (lv >= 3 ? 3 : 2));
+      parts.push(`鎖定範圍內最多 ${sCount} 名敵人發射直擊手裡劍（無穿透、不被沿途攔截）`);
+    }
+
     if (isEvo && !sk.isSuperWeapon) parts.push('昇華增傷 +45%');
+    const evolutionPct = getEvolvedDamagePercent(ownedSkills[id], lv);
+    if (evolutionPct < 100) parts.push(`提前昇華・目前造成 ${evolutionPct}% 傷害，LV.3 恢復完整傷害`);
   
     return parts.length > 0 ? parts.join(' ｜ ') : '基礎初始狀態（LV.1）';
   }
@@ -396,8 +449,9 @@ function triggerSkills(dt) {
       if (id === 'sky_whirl_spear') {
         const swings = st.lv >= 4 ? 3 : 2;
         const range = 136 * (1 + (st.lv - 1) * 0.03) * areaFactor;
-        const target = findTargetEnemy(range + 160, tMode);
-        const aimAng = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facingAngle;
+        const target = findTargetEnemy(range + 50, tMode, getVisibleSkillTargets(range + 50));
+        if (!target) { sk.timer = 0; continue; }
+        const aimAng = Math.atan2(target.y - player.y, target.x - player.x);
         for (let s = 0; s < swings; s++) {
           const execWhirl = () => {
             slashes.push({ type: 'renga', angle: aimAng + (s - 1) * 0.18, range, arc: 1.85, life: 0.18 });
@@ -415,8 +469,9 @@ function triggerSkills(dt) {
         const arc = 0.65 * scaleMult;
         const baseW = 24 * scaleMult * areaFactor;
         const hits = st.lv >= 6 ? 4 : 3;
-        const target = findTargetEnemy(range + 180, tMode);
-        const aimAng = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facingAngle;
+        const target = findTargetEnemy(range + 60, tMode, getVisibleSkillTargets(range + 60));
+        if (!target) { sk.timer = 0; continue; }
+        const aimAng = Math.atan2(target.y - player.y, target.x - player.x);
         const offsets = new Array(-0.22, 0.22, 0, -0.11);
         for (let h = 0; h < hits; h++) {
           const execShining = () => {
@@ -437,7 +492,8 @@ function triggerSkills(dt) {
         const lanceSpdMult = 1 + ((ownedPassives.lanceCharge || 0) * 0.08);
         const spd = 650 * lanceSpdMult;
         const lifeDur = 1.25 * lanceSpdMult;
-        const cands = enemies.filter(e => !e.isDead && Math.hypot(e.x - player.x, e.y - player.y) <= 680 * lanceSpdMult);
+        const cands = getVisibleSkillTargets(680 * lanceSpdMult);
+        if (cands.length === 0) { sk.timer = 0; continue; }
         cands.sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y));
         const targets = cands.slice(0, locks);
         const spawnSwallowMain = (ang) => {
@@ -448,12 +504,8 @@ function triggerSkills(dt) {
             radius: 11 * areaFactor, dmg: rawDmg, pierce: 1, life: lifeDur, hitSet: new Set()
           });
         };
-        if (targets.length === 0) {
-          spawnSwallowMain(player.facingAngle);
-        } else {
-          for (let i = 0; i < targets.length; i++) {
-            spawnSwallowMain(Math.atan2(targets[i].y - player.y, targets[i].x - player.x));
-          }
+        for (const target of targets) {
+          spawnSwallowMain(Math.atan2(target.y - player.y, target.x - player.x));
         }
         sk.timer = sk.baseCd * cdFactor;
       } else if (id === 'flame_spear_dance') {
@@ -475,6 +527,7 @@ function triggerSkills(dt) {
         sk.timer = sk.baseCd * cdFactor;
       } else if (id === 'eight_whirl') {
         const range = (st.lv >= 5 ? 132 : 110) * areaFactor;
+        if (!findTargetEnemy(range + 30, tMode, getVisibleSkillTargets(range + 30))) { sk.timer = 0; continue; }
         slashes.push({ type: 'enbu', angle: player.facingAngle, range, arc: Math.PI * 2, life: 0.22 });
         damageArea(player.x, player.y, range, 0, Math.PI * 2, rawDmg, 0, {
           element: 'physical', isPhysSkill: true
@@ -484,8 +537,9 @@ function triggerSkills(dt) {
         const lvIdx = Math.min(2, st.lv - 1);
         const rectLen = (new Array(280, 420, 560)[lvIdx]) * areaFactor;
         const rectW = (new Array(72, 108, 144)[lvIdx]) * areaFactor;
-        const target = findTargetEnemy(rectLen + 120, tMode);
-        const aimAng = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facingAngle;
+        const target = findTargetEnemy(rectLen + 50, tMode, getVisibleSkillTargets(rectLen + 50));
+        if (!target) { sk.timer = 0; continue; }
+        const aimAng = Math.atan2(target.y - player.y, target.x - player.x);
         const cosA = Math.cos(aimAng), sinA = Math.sin(aimAng);
         slashes.push({ type: 'crimson_dragon_rect', x: player.x, y: player.y, angle: aimAng, length: rectLen, width: rectW, life: 0.34, maxLife: 0.34 });
         for (let h = 0; h < 3; h++) {
@@ -509,6 +563,7 @@ function triggerSkills(dt) {
         const hits = st.lv >= 3 ? 4 : 3;
         const baseRad = new Array(145, 175, 205)[Math.min(2, st.lv - 1)];
         const range = baseRad * areaFactor;
+        if (!findTargetEnemy(range + 30, tMode, getVisibleSkillTargets(range + 30))) { sk.timer = 0; continue; }
         for (let h = 0; h < hits; h++) {
           const execSkyDragon = () => {
             slashes.push({ type: 'fireboom', x: player.x, y: player.y, range, arc: Math.PI * 2, life: 0.24 });
@@ -525,6 +580,7 @@ function triggerSkills(dt) {
       } else if (id === 'red_dragon_sky') {
         const dragons = st.lv >= 3 ? 3 : 2;
         const range = 195 * areaFactor;
+        if (!findTargetEnemy(range + 90, tMode, getVisibleSkillTargets(range + 90))) { sk.timer = 0; continue; }
         for (let d = 0; d < dragons; d++) {
           const execRedSky = () => {
             const ang = player.facingAngle + (d - (dragons - 1) / 2) * 0.8;
@@ -544,13 +600,16 @@ function triggerSkills(dt) {
         continue;
       } else if (typeof triggerMaximinSkill === 'function' && triggerMaximinSkill(id, st, sk, rawDmg, cdFactor, areaFactor, spellBase, cs, tMode)) {
         continue;
+      } else if (typeof triggerNayaSkill === 'function' && triggerNayaSkill(id, st, sk, rawDmg, cdFactor, areaFactor, spellBase, cs, tMode)) {
+        continue;
       } else if (id === 'aurorathrust') {
         const lenMult = (1 + (st.lv - 1) * 0.03) * (st.lv >= 4 ? 1.25 : 1.0);
         const range = 150 * lenMult * areaFactor;
         const arc = (st.lv >= 4 ? 0.28 : 0.24) * 1.15;
         const baseW = (st.lv >= 4 ? 20 : 16) * 1.15 * areaFactor;
-        const target = findTargetEnemy(range + 220, tMode);
-        const aimAng = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facingAngle;
+        const target = findTargetEnemy(range + 60, tMode, getVisibleSkillTargets(range + 60));
+        if (!target) { sk.timer = 0; continue; }
+        const aimAng = Math.atan2(target.y - player.y, target.x - player.x);
         const dmgMult = st.lv >= 8 ? 1.20 : 1.0;
         slashes.push({ type: 'aurora_needle', angle: aimAng, range, baseW, life: 0.20, maxLife: 0.20 });
         damageArea(player.x, player.y, range, aimAng, arc, rawDmg * dmgMult, 12, {
@@ -562,11 +621,12 @@ function triggerSkills(dt) {
       } else if (id === 'aurora_lightning') {
         const needHits = st.lv >= 3 ? 4 : 5;
         const isOverload = !!st.overloadReady;
-        if (isOverload) st.overloadReady = false;
         const range = 175 * (isOverload ? 1.30 : 1.0) * areaFactor;
         const baseW = (isOverload ? 22 : 16) * 1.15 * areaFactor;
-        const target = findTargetEnemy(range + 220, tMode);
-        const aimAng = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facingAngle;
+        const target = findTargetEnemy(range + 60, tMode, getVisibleSkillTargets(range + 60));
+        if (!target) { sk.timer = 0; continue; }
+        if (isOverload) st.overloadReady = false;
+        const aimAng = Math.atan2(target.y - player.y, target.x - player.x);
         const extraCritDmg = isOverload ? ([0.50, 0.60, 0.70][Math.min(2, st.lv - 1)]) : 0;
         const beamOffsets = [-0.185, 0, 0.185];
         beamOffsets.forEach((off) => {
@@ -590,8 +650,9 @@ function triggerSkills(dt) {
       } else if (id === 'renga') {
         const swings = st.lv >= 4 ? 3 : 2;
         const range = 132 * (1 + (st.lv - 1) * 0.04) * (st.lv >= 4 ? 1.15 : 1.0) * areaFactor;
-        const target = findTargetEnemy(range + 180, tMode);
-        const aimAng = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facingAngle;
+        const target = findTargetEnemy(range + 50, tMode, getVisibleSkillTargets(range + 50));
+        if (!target) { sk.timer = 0; continue; }
+        const aimAng = Math.atan2(target.y - player.y, target.x - player.x);
         for (let s = 0; s < swings; s++) {
           const isLast = (swings === 3 && s === 2);
           const sDmg = rawDmg * (isLast && st.lv >= 8 ? 1.30 : 1.0);
@@ -610,8 +671,9 @@ function triggerSkills(dt) {
         const range = 205 * areaFactor;
         const sparkChance = st.lv >= 2 ? 0.45 : 0.35;
         const brandBonus = [0.16, 0.19, 0.22][Math.min(2, st.lv - 1)];
-        const target = findTargetEnemy(range + 180, tMode);
-        const aimAng = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facingAngle;
+        const target = findTargetEnemy(range + 50, tMode, getVisibleSkillTargets(range + 50));
+        if (!target) { sk.timer = 0; continue; }
+        const aimAng = Math.atan2(target.y - player.y, target.x - player.x);
         for (let s = 0; s < 4; s++) {
           const isLast = s === 3;
           const sDmg = rawDmg * (isLast && st.lv >= 3 ? 1.35 : 1.0);
@@ -639,8 +701,9 @@ function triggerSkills(dt) {
         const shots = (st.lv >= 8 ? 2 : 1) + bonusProj;
         const spd = 600 * (st.lv >= 4 ? 1.25 : 1.0);
         const lifeDur = st.lv >= 4 ? 1.35 : 1.15;
-        const target = findTargetEnemy(720, tMode);
-        const baseAng = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facingAngle;
+        const target = findTargetEnemy(720, tMode, getVisibleSkillTargets(720));
+        if (!target) { sk.timer = 0; continue; }
+        const baseAng = Math.atan2(target.y - player.y, target.x - player.x);
         for (let i = 0; i < shots; i++) {
           const ang = baseAng + (i - (shots - 1) / 2) * 0.14;
           projectiles.push({
@@ -651,15 +714,16 @@ function triggerSkills(dt) {
         }
         sk.timer = sk.baseCd * cdFactor;
       } else if (id === 'senku_wind') {
+        const range = 380 * (1 + (st.lv - 1) * 0.10) * areaFactor;
+        const target = findTargetEnemy(range + 60, tMode, getVisibleSkillTargets(range + 60));
+        if (!target) { sk.timer = 0; continue; }
         st.castCounter = (st.castCounter || 0) + 1;
         const isVortexCast = (st.castCounter % 3 === 0);
         const isPowered = !!st.nextBeamWide;
         if (isPowered) st.nextBeamWide = false;
         const widthMult = isPowered ? (1 + [0.15, 0.20, 0.25][Math.min(2, st.lv - 1)]) : 1.0;
-        const range = 380 * (1 + (st.lv - 1) * 0.10) * areaFactor;
         const arc = 0.58 * widthMult;
-        const target = findTargetEnemy(range + 180, tMode);
-        const aimAng = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facingAngle;
+        const aimAng = Math.atan2(target.y - player.y, target.x - player.x);
         slashes.push({ type: 'senku_pillars', angle: aimAng, range, arc, life: 0.32, maxLife: 0.32 });
         damageArea(player.x, player.y, range, aimAng, arc, rawDmg, 18, {
           element: 'wind', isPhysSkill: true,
@@ -681,6 +745,7 @@ function triggerSkills(dt) {
       
       } else if (id === 'enbu') {
         const range = 128 * (1 + (st.lv - 1) * 0.04) * (st.lv >= 4 ? 1.15 : 1.0) * areaFactor;
+        if (!findTargetEnemy(range + 30, tMode, getVisibleSkillTargets(range + 30))) { sk.timer = 0; continue; }
         const abRes = typeof getResonanceParams === 'function' ? getResonanceParams('armor_break') : null;
         let hitEnemies = 0;
         slashes.push({ type: 'enbu', angle: player.facingAngle, range, arc: Math.PI * 2, life: 0.22 });
@@ -701,20 +766,22 @@ function triggerSkills(dt) {
         sk.timer = sk.baseCd * cdFactor * cdRefund;
       } else if (id === 'windblade' || id === 'firearrow' || id === 'thunder') {
         const shots = 1 + Math.floor(st.lv / 3) + bonusProj;
-        const mainTarget = findTargetEnemy(750, tMode);
+        const visibleTargets = getVisibleSkillTargets(750);
+        const mainTarget = findTargetEnemy(750, tMode, visibleTargets);
+        if (!mainTarget) { sk.timer = 0; continue; }
         const struckTargets = new Set();
         for (let i = 0; i < shots; i++) {
           let t = null;
           if (i === 0 && mainTarget && !mainTarget.isDead) {
             t = mainTarget;
           } else {
-            const avail = enemies.filter(cand => !cand.isDead && !struckTargets.has(cand) && Math.hypot(cand.x - player.x, cand.y - player.y) <= 750);
+            const avail = visibleTargets.filter(cand => !cand.isDead && !struckTargets.has(cand));
             if (avail.length > 0) t = avail[Math.floor(Math.random() * avail.length)];
           }
-          if (!t && i > 0) continue; // 一刃一目標：場上無更多獨立目標時，不對同一目標重複鎖定
-          if (t) struckTargets.add(t);
-          const ang = t ? Math.atan2(t.y - player.y, t.x - player.x) : player.facingAngle;
-          if (id === 'thunder' && t) {
+          if (!t) continue; // 場上無更多獨立目標時，不對同一目標重複鎖定
+          struckTargets.add(t);
+          const ang = Math.atan2(t.y - player.y, t.x - player.x);
+          if (id === 'thunder') {
             applyStatusTagsOnHit(t, 'lightning', spellBase, cs);
             lightnings.push({ x1: t.x, y1: t.y - 80, x2: t.x, y2: t.y, life: 0.22 });
             hitEnemy(enemies.indexOf(t), rawDmg, { element: 'lightning' });
@@ -723,11 +790,11 @@ function triggerSkills(dt) {
           }
         }
         sk.timer = sk.baseCd * cdFactor;
-      }
- else if (id === 'holylight') {
+      } else if (id === 'holylight') {
         const shots = 1 + Math.floor(st.lv / 2) + bonusProj;
-        const t = findTargetEnemy(750, tMode);
-        const baseAng = t ? Math.atan2(t.y - player.y, t.x - player.x) : player.facingAngle;
+        const t = findTargetEnemy(750, tMode, getVisibleSkillTargets(750));
+        if (!t) { sk.timer = 0; continue; }
+        const baseAng = Math.atan2(t.y - player.y, t.x - player.x);
         for (let i = 0; i < shots; i++) {
           const ang = baseAng + (i - (shots - 1) / 2) * 0.14;
           projectiles.push({ type: 'holy', elem: 'holy', statusTags: sTags, x: player.x, y: player.y, vx: Math.cos(ang) * 620, vy: Math.sin(ang) * 620, radius: 9 * areaFactor, dmg: rawDmg, pierce: sk.projectileHitLimit, life: 1.3, hitSet: new Set() });
@@ -755,8 +822,9 @@ function triggerSkills(dt) {
         const range = 145 * (1 + (st.lv - 1) * 0.04) * areaFactor;
         const arc = st.lv >= 3 ? 2.2 : 1.7;
         const kbMult = 1 + (st.lv >= 3 ? 0.20 : 0) + (st.lv >= 5 ? 0.20 : 0);
-        const near = findTargetEnemy(range + 160, tMode);
-        const aimAng = near ? Math.atan2(near.y - player.y, near.x - player.x) : player.facingAngle;
+        const near = findTargetEnemy(range + 50, tMode, getVisibleSkillTargets(range + 50));
+        if (!near) { sk.timer = 0; continue; }
+        const aimAng = Math.atan2(near.y - player.y, near.x - player.x);
         slashes.push({ type: 'holywave', x: player.x, y: player.y, angle: aimAng, range, arc, life: 0.22 });
         damageArea(player.x, player.y, range, aimAng, arc, rawDmg, 18, {
           element: 'holy',
@@ -808,6 +876,7 @@ function triggerSkills(dt) {
         const dur = st.lv >= 5 ? 1.50 : 1.20;
         const radScale = 1 + (st.lv >= 3 ? 0.12 : 0) + (st.lv >= 8 ? 0.12 : 0);
         const rad = 95 * radScale * areaFactor;
+        if (!findTargetEnemy(rad + 40, tMode, getVisibleSkillTargets(rad + 40))) { sk.timer = 0; continue; }
         const kbPower = st.lv >= 10 ? 24.0 : (st.lv >= 8 ? 21.0 : (st.lv >= 5 ? 18.0 : (st.lv >= 3 ? 15.0 : 12.0)));
         const cdScale = 1 - (st.lv >= 7 ? 0.20 : (st.lv >= 3 ? 0.10 : 0));
         zones.push({
@@ -818,6 +887,7 @@ function triggerSkills(dt) {
         sk.timer = sk.baseCd * cdScale * cdFactor;
       } else if (id === 'earthhammer') {
         const range = 135 * (1 + (st.lv - 1) * 0.03 + (st.lv >= 8 ? 0.10 : 0)) * areaFactor;
+        if (!findTargetEnemy(range + 30, tMode, getVisibleSkillTargets(range + 30))) { sk.timer = 0; continue; }
         const hammerCs = st.lv >= 3 ? { ...cs, statusChanceBonus: (cs.statusChanceBonus || 0) + 0.15 } : cs;
         const extraCd = st.lv >= 6 ? 0.85 : 1.0;
         slashes.push({ type: 'holywave', x: player.x, y: player.y, angle: 0, range, arc: Math.PI * 2, life: 0.24 });
@@ -831,6 +901,7 @@ function triggerSkills(dt) {
         });
         sk.timer = sk.baseCd * getEffectiveCdMult(extraCd);
       } else if (id === 'frenzyhammer') {
+        if (!findTargetEnemy(190 * areaFactor, tMode, getVisibleSkillTargets(190 * areaFactor))) { sk.timer = 0; continue; }
         const lRes = typeof getResonanceParams === 'function' ? getResonanceParams('holy') : null;
         const burstMult = lRes ? lRes.hammerMult : 3.0;
         const otherTags = sTags.filter(tag => tag !== 'holy');
@@ -895,39 +966,28 @@ function triggerSkills(dt) {
           : (id === 'thunder1' ? (3 + Math.floor(st.lv / 2))
           : ((id === 'thunder4' || id === 'thunder5') ? (4 + Math.floor(st.lv / 2)) : (1 + Math.floor(st.lv / 3))))))));
         const count = baseCount + bonusProj;
-        const visibleTargets = TARGETED_ELEMENTAL_SKILLS.has(id) ? getVisibleSkillTargets(750) : null;
-        const mainTarget = findTargetEnemy(750, tMode, visibleTargets ?? enemies);
-        if (visibleTargets && !mainTarget) { sk.timer = 0; continue; }
-        const mainAng = mainTarget ? Math.atan2(mainTarget.y - player.y, mainTarget.x - player.x) : player.facingAngle;
-  
+        const visibleTargets = getVisibleSkillTargets(750);
+        const mainTarget = findTargetEnemy(750, tMode, visibleTargets);
+        if (!mainTarget) { sk.timer = 0; continue; }
         const struckTargets = new Set();
 
         for (let i = 0; i < count; i++) {
           let t = null;
-          if (id === 'thunder1' || id === 'thunder4' || id === 'thunder5') {
+          if (id === 'thunder1' || id === 'thunder4' || id === 'thunder5' || id === 'fire1') {
             if (i === 0 && mainTarget && !mainTarget.isDead) {
               t = mainTarget;
             } else {
-              const avail = (visibleTargets ?? enemies).filter(cand => !cand.isDead && !struckTargets.has(cand) && Math.hypot(cand.x - player.x, cand.y - player.y) <= 750);
+              const avail = visibleTargets.filter(cand => !cand.isDead && !struckTargets.has(cand));
               if (avail.length > 0) t = avail[Math.floor(Math.random() * avail.length)];
             }
-            if (t) struckTargets.add(t);
-          } else if (id === 'fire1') {
-            if (i === 0 && mainTarget && !mainTarget.isDead) {
-              t = mainTarget;
-            } else {
-              const avail = enemies.filter(cand => !cand.isDead && !struckTargets.has(cand) && Math.hypot(cand.x - player.x, cand.y - player.y) <= 750);
-              if (avail.length > 0) t = avail[Math.floor(Math.random() * avail.length)];
-            }
-            if (!t && i > 0) continue; // 一彈一目標：場上無更多獨立目標時，不把多餘火箭灌在同一目標上
-            if (t) struckTargets.add(t);
+            if (!t) continue;
+            struckTargets.add(t);
           } else {
-            const candidates = visibleTargets ?? enemies;
-            t = (i === 0 && mainTarget) ? mainTarget : (candidates[Math.floor(Math.random() * candidates.length)] || mainTarget);
+            t = i === 0 ? mainTarget : visibleTargets[Math.floor(Math.random() * visibleTargets.length)];
           }
 
           const spreadOffset = (i === 0 || (id === 'fire1' && t)) ? 0 : (i - (count - 1) / 2) * 0.16;
-          const ang = id === 'fire3' ? ((Math.PI * 2 / count) * i) : (t ? Math.atan2(t.y - player.y, t.x - player.x) + spreadOffset : mainAng + spreadOffset);
+          const ang = id === 'fire3' ? (Math.PI * 2 / count) * i : Math.atan2(t.y - player.y, t.x - player.x) + spreadOffset;
           if (id === 'thunder1') {
             if (!t || t.isDead) continue; // 場上敵人少於落雷道數時，同一目標絕不吃第二道雷
             const tIdx = enemies.indexOf(t);
@@ -955,8 +1015,7 @@ function triggerSkills(dt) {
             }
           } else if (id === 'fire2') {
             const targetObj = t;
-            const destX = targetObj.x + (i > 0 ? (Math.random() - 0.5) * 70 : 0);
-            const destY = targetObj.y + (i > 0 ? (Math.random() - 0.5) * 70 : 0);
+            const { x: destX, y: destY } = getElementalImpact(targetObj, i > 0 ? 70 : 0);
             const dist = Math.hypot(destX - player.x, destY - player.y);
             const flightDur = Math.max(0.45, Math.min(0.80, dist / 520));
             projectiles.push({
@@ -966,8 +1025,7 @@ function triggerSkills(dt) {
               radius: 18 * areaFactor, dmg: rawDmg, pierce: 1, life: flightDur + 0.1, hitSet: new Set()
             });
           } else if (id === 'fire4' || id === 'fire5' || id === 'ice4' || id === 'ice5') {
-            const destX = t.x + (i > 0 ? (Math.random() - 0.5) * 95 : 0);
-            const destY = t.y + (i > 0 ? (Math.random() - 0.5) * 95 : 0);
+            const { x: destX, y: destY } = getElementalImpact(t, i > 0 ? 95 : 0);
             const fallDur = 0.42 + i * 0.08;
             const isSuper = id.endsWith('5');
             projectiles.push({

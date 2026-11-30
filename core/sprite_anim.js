@@ -39,7 +39,7 @@ const SpriteAnimManager = {
       const key = town ? charId + ':town' : charId;
       if (this.cache[key]) return this.cache[key];
 
-      const meta = town || base;
+      const meta = town ? { ...town, frames: town.frames || base.frames } : base;
       if (!meta) return null;
   
       const rawImg = new Image();
@@ -106,7 +106,7 @@ const SpriteAnimManager = {
   getShowcasePose(charId) {
     const meta = window.CHAR_ANIM_REGISTRY[charId];
     if (!meta) return null;
-    const timed = meta.timedAnimations?.preview || meta.timedAnimations?.idle;
+    const timed = meta.timedAnimations?.idle;
     const clips = timed || meta.animations?.idle;
     const base = ['down', 'downLeft', 'left', 'upLeft', 'up'].find(direction =>
       (timed ? clips[direction]?.frames : clips?.[direction])?.length
@@ -114,28 +114,55 @@ const SpriteAnimManager = {
     if (!base) return null;
     const labels = timed ? clips[base].frames.map(frame => frame.id) : clips[base];
     const frames = labels.map(id => meta.frames?.[id]).filter(Boolean);
-    return frames.length ? { dirInfo: this.mapDirToBase(base), previewPose: true, frames } : null;
+    if (!frames.length) return null;
+    const showcase = base === 'down' && timed && meta.showcaseGround
+      ? this.getShowcaseGround(meta.showcaseGround, labels[0]) : null;
+    return { dirInfo: this.mapDirToBase(base), frames, showcase };
+  },
+
+  getShowcaseGround(ground, firstFrameId) {
+    const [first, second = first] = ground.feetByFrame[firstFrameId];
+    const wide = Math.hypot(second[0] - first[0], second[1] - first[1]) > 12;
+    const dx = wide ? second[0] - first[0] : 0;
+    const slope = Math.abs(dx) > 4 ? (second[1] - first[1]) / dx : 0;
+    const tilt = Math.max(-.57, Math.min(.57, Math.atan(slope)));
+    const centerY = wide ? Math.max(-5, Math.min(4,
+      (first[1] + second[1] - Math.tan(tilt) * (first[0] + second[0])) / 2)) : 0;
+
+    const allContacts = Object.values(ground.feetByFrame).flat();
+    const selectionRadius = Math.max(27, ...allContacts.map(([x, y]) => Math.hypot(x, y - centerY) + 7));
+    return {
+      ...ground,
+      selectionCenter: [(first[0] + second[0]) / 2, (first[1] + second[1]) / 2],
+      selectionRadius
+    };
+  },
+
+  drawGroundShadow(ctx, x, y, scale) {
+    ctx.fillStyle = 'rgba(15, 23, 42, .16)';
+    ctx.beginPath();
+    ctx.ellipse(x * scale, (y + 1) * scale, 24 * scale, 10 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
   },
 
   // 繪製角色當前動畫幀（回傳 true 代表成功繪製精靈，false 代表未就緒需走方塊備案）
   drawCharacter(ctx, charId, x, y, opts = {}) {
-    const sharedTownRun = opts.isMoving && window.CHAR_ANIM_REGISTRY[charId]?.town?.sharedRun;
-    const entry = this.ensureLoaded(charId, opts.townPose || sharedTownRun);
+    const entry = this.ensureLoaded(charId, opts.townPose);
     if (!entry || !entry.loaded || !entry.meta) return false;
 
     const { meta, img } = entry;
     const dirInfo = opts.dirInfo || this.mapDirToBase('down');
     const timeMs = opts.timeSec != null ? opts.timeSec * 1000 : performance.now();
-    let frameLabel, mirror;
+    let frameLabel, mirror, groundOffsetY;
     if (meta.timedAnimations) {
       const action = opts.isMoving && meta.timedAnimations.run ? 'run' : 'idle';
       const direction = dirInfo.dir8 || dirInfo.base;
-      const preview = opts.previewPose ? meta.timedAnimations.preview?.[direction] : undefined;
-      const clip = preview || meta.timedAnimations[action]?.[direction] || meta.timedAnimations.idle?.down;
+      const clip = meta.timedAnimations[action]?.[direction] || meta.timedAnimations.idle?.down;
       if (!clip) return false;
       const frame = this.getTimedFrame(clip, timeMs, opts.animationState);
       frameLabel = frame?.id;
       mirror = frame?.mirror;
+      groundOffsetY = clip.groundOffsetY;
     } else {
       const action = opts.isMoving && meta.animations?.run ? 'run' : 'idle';
       const seq = meta.animations?.[action]?.[dirInfo.base] || meta.animations?.idle?.down;
@@ -149,18 +176,30 @@ const SpriteAnimManager = {
     if (!f) return false;
 
     const scale = opts.scale || 1.0;
+    const showcase = opts.showcase;
+    const feet = showcase?.feetByFrame[frameLabel];
+    // 選角保留前後腳的原始深度，村莊和戰鬥預設以鞋底對地。
+    let sourceY = f.footY === undefined ? f.ay + (meta.timedAnimations ? 0 : 9) : -f.footY;
+    if (feet) {
+      sourceY = f.ay - showcase.centerY;
+    } else if (groundOffsetY !== undefined && f.footY !== undefined) {
+      // 容許前後落腳點有少量深度差，避免逐幀硬拉齊鞋底造成頓點。
+      const footDepth = f.ay + f.footY - groundOffsetY;
+      const contactY = Math.max(-4, Math.min(4, footDepth));
+      sourceY = contactY - f.footY;
+    }
+    const spriteY = sourceY * scale;
 
-    // 腳底柔和陰影
     ctx.save();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
-    ctx.beginPath();
-    ctx.ellipse(x, y + 2, 16 * scale, 7 * scale, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const footSink = (opts.footSink ?? (meta.timedAnimations ? 0 : 9)) * scale;
     ctx.translate(x, y);
+    // 選角採固定的站位中心，遊戲內採角色的地面座標。
+    const [centerX, centerY] = showcase?.selectionCenter ?? [0, 0];
+    this.drawGroundShadow(ctx, centerX, centerY, scale);
+    if (opts.drawSelection) {
+      opts.drawSelection(ctx, centerX * scale, centerY * scale, (showcase?.selectionRadius ?? 27) * scale);
+    }
     if (mirror) {
-      // 新資料以圖片本身的中心翻轉，和 HTML 預覽的定位相同。
+      // 來源已記錄鏡像後的左邊界，以圖像中心翻面時保留同一世界錨點。
       if (meta.timedAnimations) ctx.translate((2 * f.ax + f.w) * scale, 0);
       ctx.scale(-1, 1);
     }
@@ -168,7 +207,7 @@ const SpriteAnimManager = {
     ctx.drawImage(
       img,
       f.x, f.y, f.w, f.h,
-      f.ax * scale, f.ay * scale + footSink, f.w * scale, f.h * scale
+      f.ax * scale, spriteY, f.w * scale, f.h * scale
     );
     ctx.restore();
     return true;

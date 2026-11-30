@@ -67,10 +67,18 @@ function upgradeClassicHud() {
     return !isFirstStageBalanceTrial() || gameTime >= 600;
   }
 
+  function getEarlyEvolutionChoiceNote(skill, level) {
+    const earlyEvolutionPenalty = getEarlyEvolutionPenalty(skill, level);
+    if (!earlyEvolutionPenalty) return '';
+    const percentages = [1, 2, 3].map(evoLevel =>
+      `${getEvolvedDamagePercent({ earlyEvolutionPenalty }, evoLevel)}%`);
+    return `<br><strong style="color:#fbbf24;">提前昇華傷害：</strong>LV.1 ${percentages[0]}、LV.2 ${percentages[1]}、LV.3 ${percentages[2]}`;
+  }
+
   function getMainRouteCards(pool, signatureId, evolutionRoutes) {
     for (const id of Object.keys(evolutionRoutes)) {
       const skill = ACTIVE_SKILLS[id];
-      const path = [{ id, level: skill.maxLv || 10 }];
+      const path = [{ id, level: evolutionRoutes[id].minLv }];
       let step = skill;
       while (path[0].id !== signatureId && step.reqSkill && ACTIVE_SKILLS[step.reqSkill]) {
         if (path.some(entry => entry.id === step.reqSkill)) break;
@@ -109,19 +117,18 @@ function upgradeClassicHud() {
       if (sk.reqSkill && (!ownedSkills[sk.reqSkill] || ownedSkills[sk.reqSkill].lv < (sk.reqSkillLv || 2))) continue;
       const o = ownedSkills[k], maxL = sk.maxLv || 10;
 
-      // 滿級、專屬被動與適用武器皆符合時，昇華卡以高權重入池。
+      // 等級、專屬被動與適用武器皆符合時，昇華卡以高權重入池。
       const evolution = evolutionRoutes[k];
-      if (evolutionTimeReached && evolution && o && !o.disabled && !o.evolved && o.lv >= maxL && ownedPassives[sk.reqPassive]) {
+      if (evolutionTimeReached && evolution && o && !o.disabled && !o.evolved && o.lv >= evolution.minLv && ownedPassives[sk.reqPassive]) {
         pool.push({
           kind: 'evolve',
           id: k,
           targetEvoId: evolution.targetId,
           weight: 8.5,
           title: `<span style="color:#facc15;">🌟 技能昇華【${evolution.name}】</span>`,
-          desc: `<strong style="color:#fde047;">★ 昇華效果：</strong>${evolution.desc}`,
+          desc: `<strong style="color:#fde047;">★ 昇華效果：</strong>${evolution.desc}${getEarlyEvolutionChoiceNote(sk, o.lv)}`,
           tag: '昇華技能'
         });
-        continue;
       }
 
       if (o && !o.disabled && o.lv < maxL) {
@@ -253,7 +260,10 @@ function upgradeClassicHud() {
           if (!ACTIVE_SKILLS[finalEvoId] && typeof GLOBAL_SKILL_POOL !== 'undefined' && GLOBAL_SKILL_POOL[finalEvoId]) {
             ACTIVE_SKILLS[finalEvoId] = { ...GLOBAL_SKILL_POOL[finalEvoId], timer: 0.2 };
           }
-          ownedSkills[finalEvoId] = { lv: 1, evolved: true, disabled: false };
+          const evolvedState = { lv: 1, evolved: true, disabled: false };
+          const penalty = getEarlyEvolutionPenalty(sk, ownedSkills[c.id].lv);
+          if (penalty > 0) evolvedState.earlyEvolutionPenalty = penalty;
+          ownedSkills[finalEvoId] = evolvedState;
         } else {
           ownedSkills[c.id].evolved = true;
         }
@@ -277,7 +287,7 @@ function upgradeClassicHud() {
       if (c.id === 'expBoost') player.expMult = (player.expMult || 1.0) + 0.10;
       if (c.id === 'crit') player.bonusCritRate += 0.04;
       if (c.id === 'speedUp') { player.speedMult += 0.07; player.bonusCritRate += 0.02; }
-      if (c.id === 'nobleFortune') { player.expMult = (player.expMult || 1.0) + 0.08; player.seedMult = (player.seedMult || 1.0) + 0.15; }
+      if (c.id === 'nobleFortune') applyNobleFortuneLevels(1);
       if (c.id === 'boy_head_of_family') { player.dropRateMult = (player.dropRateMult || 1.0) + 0.14; player.seedMult = (player.seedMult || 1.0) + 0.15; }
       if (c.id === 'slapstick_pair') { player.speedMult += 0.05; player.areaMult += 0.06; }
       if (c.id === 'lucky') player.dropRateMult = (player.dropRateMult || 1.0) + 0.20;
@@ -309,16 +319,18 @@ function upgradeClassicHud() {
     }
     const evolutionRoutes = getSkillEvolutionRoutes(ACTIVE_SKILLS, getActivePassivePool());
     const ready = canOfferBattleEvolution() ? Object.entries(ownedSkills).filter(([id, st]) => {
-      if (!evolutionRoutes[id] || st.evolved || st.disabled) return false;
+      const evolution = evolutionRoutes[id];
+      if (!evolution || st.evolved || st.disabled) return false;
       const skill = ACTIVE_SKILLS[id];
-      return st.lv >= (skill.maxLv || 10) && ownedPassives[skill.reqPassive];
+      return st.lv >= evolution.minLv && ownedPassives[skill.reqPassive];
     }) : [];
 
     if (ready.length > 0) {
       hideSkillTooltip(); setBattlePaused(true);
-      currentChoices = ready.slice(0, 3).map(([id]) => {
+      currentChoices = ready.slice(0, 3).map(([id, state]) => {
         const evolution = evolutionRoutes[id];
-        return { kind: 'evolve', id, targetEvoId: evolution.targetId, title: `🌟 技能昇華【${evolution.name}】`, desc: evolution.desc, tag: '昇華技能' };
+        return { kind: 'evolve', id, targetEvoId: evolution.targetId, title: `🌟 技能昇華【${evolution.name}】`,
+          desc: evolution.desc + getEarlyEvolutionChoiceNote(ACTIVE_SKILLS[id], state.lv), tag: '昇華技能' };
       });
       if (victoryVacuumActive) { selectUpgrade(0); return; }
       updateRerollButtonState(false);

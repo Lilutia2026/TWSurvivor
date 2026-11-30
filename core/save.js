@@ -178,15 +178,35 @@ function addOutExpAndSeed(expGain, seedGain) {
   writeSave();
 }
 
-function getSavedTrialVariant(charId) {
-  return saveData.charId === charId ? saveData.variantId : saveData.trialCharacters?.[charId]?.variantId;
+function getTrialCharacterProfile(charId) {
+  return saveData.charId === charId ? saveData : saveData.trialCharacters?.[charId];
 }
 
-function switchCharacterVariant(charId, variantId) {
+function getSavedTrialVariant(charId) {
+  return getTrialCharacterProfile(charId)?.variantId;
+}
+
+function hasStartedTrialCharacter(charId) {
+  const profile = getTrialCharacterProfile(charId);
+  return !!profile && (profile.trialStarterKitGranted || profile.outLv > 1 || profile.outExp > 0 ||
+    profile.freePts > 0 || profile.bag?.length > 0 || Object.values(profile.equip || {}).some(Boolean) ||
+    Object.values(profile.allocated || {}).some(Boolean) ||
+    (!!profile.charName && profile.charName !== CHARACTERS[charId]?.name));
+}
+
+function isValidTrialCharacterName(name) {
+  return typeof name === 'string' && [...name].length <= 16 &&
+    /^[\p{L}\p{N}][\p{L}\p{N}\p{M} ._·・．-]*$/u.test(name);
+}
+
+function switchCharacterVariant(charId, variantId, creationName = null) {
   const character = CHARACTERS[charId];
   if (!character?.playable) return false;
   const savedVariant = getSavedTrialVariant(charId);
-  const preferredVariant = variantId ?? savedVariant;
+  const creating = creationName !== null;
+  const started = hasStartedTrialCharacter(charId);
+  if (creating && (started || !isValidTrialCharacterName(creationName))) return false;
+  const preferredVariant = !DEV_ONLY && started ? savedVariant : variantId ?? savedVariant;
   const vid = character.variants[preferredVariant] ? preferredVariant : character.defaultVariant;
   if (saveLoadError) { alert('目前無法讀取存檔，原資料已保留。'); return false; }
   if (saveData.charId === charId && saveData.variantId === vid && saveData.trialStarterKitGranted) return true;
@@ -222,7 +242,8 @@ function switchCharacterVariant(charId, variantId) {
       }
     }
     const needsStarterKit = !saveData.trialStarterKitGranted;
-    if (needsStarterKit) grantTrialStarterKit(character);
+    if (creating) saveData.charName = creationName;
+    if (needsStarterKit) grantTrialStarterKit(character, DEV_ONLY ? null : character.variants[vid].defaultTpl);
     const weapon = saveData.equip.weapon;
     if ((needsStarterKit && !weapon) || (changedVariant && (!weapon || weapon.trialStarter))) {
       const starterId = character.variants[vid].defaultTpl;
@@ -243,8 +264,8 @@ function switchCharacterVariant(charId, variantId) {
   return true;
 }
 
-function grantTrialStarterKit(character) {
-  const templateIds = new Set(Object.values(character.variants).map(variant => variant.defaultTpl));
+function grantTrialStarterKit(character, singleStarter = null) {
+  const templateIds = new Set(singleStarter ? [singleStarter] : Object.values(character.variants).map(variant => variant.defaultTpl));
   for (const tplId of templateIds) {
     if (!ITEM_WEAPONS.some(template => template.tplId === tplId)) throw new Error('找不到試玩武器模板 ' + tplId);
     const item = identifyEquipItem({ uid: generateEquipUid(), tplId, rarity: 'white' });
@@ -327,6 +348,7 @@ function getDerivedCombatStats(jinemanLevel) {
   const redMoonLv = (typeof ownedPassives !== 'undefined' && ownedPassives.red_moon_oath) || 0;
   const slapstickLv = (typeof ownedPassives !== 'undefined' && ownedPassives.slapstick_pair) || 0;
   const boyHeadLv = (typeof ownedPassives !== 'undefined' && ownedPassives.boy_head_of_family) || 0;
+  const leafNinjaLv = (typeof ownedPassives !== 'undefined' && ownedPassives.leaf_ninja) || 0;
   const meta = (typeof saveData !== 'undefined' && saveData.metaUpgrades) ? saveData.metaUpgrades : {};
   const metaDmgMult = 1 + (meta.atk || 0) * 0.04;
   const metaHpBonus = (meta.hp || 0) * 40;
@@ -334,13 +356,13 @@ function getDerivedCombatStats(jinemanLevel) {
   const metaCdrBonus = (meta.cdr || 0) * 0.02;
   const metaCritRate = (meta.crit || 0) * 0.015;
   const metaCritDmg = (meta.crit || 0) * 0.06;
-  const metaMoveMult = (1 + (meta.move || 0) * 0.03) * (1 + slapstickLv * 0.05);
+  const metaMoveMult = (1 + (meta.move || 0) * 0.03) * (1 + slapstickLv * 0.05) * (1 + leafNinjaLv * 0.06);
   const metaPickupMult = 1 + (meta.move || 0) * 0.08;
   const metaExpBonus = (meta.exp || 0) * 0.05;
   const metaSeedBonus = (meta.greed || 0) * 0.08 + boyHeadLv * 0.15;
 
-  const finalPhysRed = Math.max(0, Math.min(70, Math.round(physReducePct + metaDefBonus) - pCrestLv * 4 + bBodyLv * 3));
-  const finalMagRed = Math.max(0, Math.min(70, Math.round(magReducePct + metaDefBonus) - pCrestLv * 3));
+  const finalPhysRed = Math.max(0, Math.min(70, Math.round(physReducePct + metaDefBonus) - pCrestLv * 4 + bBodyLv * 3 + leafNinjaLv * 2));
+  const finalMagRed = Math.max(0, Math.min(70, Math.round(magReducePct + metaDefBonus) - pCrestLv * 3 + leafNinjaLv * 2));
   const baseMaxHp = (variant.initHp || 200) + st.DEF * 3 + st.hp + metaHpBonus;
 
   return {
@@ -435,6 +457,7 @@ function showLobbyStatTooltip(e, key) {
 }
 function getSkillDisplayName(skillId) {
   if (!skillId) return '';
+  if (typeof GLOBAL_SKILL_POOL !== 'undefined' && GLOBAL_SKILL_POOL[skillId]) return GLOBAL_SKILL_POOL[skillId].name;
   if (typeof COMMON_SKILLS !== 'undefined' && COMMON_SKILLS[skillId]) return COMMON_SKILLS[skillId].name;
   if (typeof CHAR_SKILL_REGISTRY !== 'undefined') {
     for (const ch of Object.values(CHAR_SKILL_REGISTRY)) {
@@ -460,6 +483,11 @@ function hideLobbyTooltip() { const tip = document.getElementById('lobbyTooltip'
 // 片段 C：startBattle() 內讀取武器初始技能並綁定所選關卡與 4 階難度倍率
 function startBattle(stageId, diffKey, { sandbox = false, deferScene = false } = {}) {
   if (pendingAlloc) { alert('請先按下「✅ 確認配點」或「↩️ 取消微調」後再出發冒險！'); return false; }
+  const character = getCurrentCharData();
+  if (!character.playable) {
+    alert(character.name + '目前' + (character.unavailableReason || '尚未開放') + '。');
+    return false;
+  }
   resetBattleRun();
   const stList = (typeof STAGE_SELECT_LIST !== 'undefined' && Array.isArray(STAGE_SELECT_LIST)) ? STAGE_SELECT_LIST : [];
   const diffMap = (typeof DIFFICULTY_MODIFIERS !== 'undefined') ? DIFFICULTY_MODIFIERS : {};
@@ -467,7 +495,7 @@ function startBattle(stageId, diffKey, { sandbox = false, deferScene = false } =
   const chosenDiff = diffMap[diffKey || saveData.currentDifficultyKey] || diffMap.normal || { key: 'normal', name: '🟢 普通', hpMult: 1.0, dmgMult: 1.0, spawnMult: 1.0, expMult: 1.0, dropMult: 1.0 };
   window.ACTIVE_STAGE_RUN = { stage: chosenStage, diff: chosenDiff, charId: saveData.charId, variantId: saveData.variantId, sandbox };
 
-  const d = getDerivedCombatStats(), w = saveData.equip.weapon || { name: '徒手', type: 'longsword', startSkill: 'senku' }, ch = getCurrentCharData();
+  const d = getDerivedCombatStats(), w = saveData.equip.weapon || { name: '徒手', type: 'longsword', startSkill: 'senku' }, ch = character;
 
   // 從 EQUIP_TEMPLATES 反查並補齊真實武器子類型（解決舊存檔 w.type === 'weapon' 的問題）
   if (typeof EQUIP_TEMPLATES !== 'undefined') {
@@ -478,7 +506,7 @@ function startBattle(stageId, diffKey, { sandbox = false, deferScene = false } =
   w.type = realWType;
 
   let sigSkill = typeof getWeaponSignatureSkill === 'function' ? getWeaponSignatureSkill(w) : w.startSkill;
-  if (!w.customStartSkill && typeof getCharWeaponStartSkill === 'function' && (saveData.charId === 'boris' || saveData.charId === 'maximin')) {
+  if (!w.customStartSkill && typeof getCharWeaponStartSkill === 'function' && typeof CHAR_WEAPON_START_SKILL_MAP !== 'undefined' && CHAR_WEAPON_START_SKILL_MAP[saveData.charId]) {
     sigSkill = getCharWeaponStartSkill(saveData.charId, realWType);
   }
 

@@ -66,6 +66,7 @@ function getSkillRawDmg(id, lv, evolved) {
         }
     
         const powerCrestMult = isPhysSkill ? (1 + (ownedPassives.powerCrest || 0) * 0.08) : 1.0;
+        const thunderStepMult = isPhysSkill ? (1 + (ownedPassives.thunder_step || 0) * 0.05) : 1.0;
         const guardianMult = 1 + (ownedPassives.guardian_warrior || 0) * 0.05;
         const redMoonMult = 1 + (ownedPassives.red_moon_oath || 0) * 0.08;
         const iceSealMult = (sk.element === 'ice') ? (1 + (ownedPassives.ice_seal || 0) * 0.06) : 1.0;
@@ -79,8 +80,9 @@ function getSkillRawDmg(id, lv, evolved) {
         const rawBase = Array.isArray(sk.dmgCurve)
           ? sk.dmgCurve[Math.min(sk.dmgCurve.length - 1, Math.max(0, lv - 1))]
           : (sk.baseDmg + Math.max(0, lv - 1) * sk.perLv);
-          return (rawBase + statPower + defBonus) * player.dmgMult * dmgTypeMult * dualMasteryMult * powerCrestMult * guardianMult * redMoonMult * iceSealMult * windSpiritMult * swordWindMult * cursedLowHpMult * blessMult * angelMult * evoMult;
-        }
+          const earlyEvolutionMult = getEvolvedDamageMultiplier(ownedSkills[id], lv);
+          return (rawBase + statPower + defBonus) * player.dmgMult * dmgTypeMult * dualMasteryMult * powerCrestMult * thunderStepMult * guardianMult * redMoonMult * iceSealMult * windSpiritMult * swordWindMult * cursedLowHpMult * blessMult * angelMult * evoMult * earlyEvolutionMult;
+          }
   
   function getSpellBase() {
     const st = typeof getTotalStats === 'function' ? getTotalStats() : {};
@@ -97,7 +99,7 @@ function getSkillRawDmg(id, lv, evolved) {
       let nextIdx = -1, minD = 240;
       for (let i = 0; i < enemies.length; i++) {
         const cand = enemies[i];
-        if (!visited.has(cand) && !cand.isDead) {
+        if (!visited.has(cand) && isVisibleSkillTarget(cand)) {
           const d = Math.hypot(cand.x - cur.x, cand.y - cur.y);
           if (d < minD) { minD = d; nextIdx = i; }
         }
@@ -189,7 +191,8 @@ function getSkillRawDmg(id, lv, evolved) {
     let finalDmg = rawDmg * mod.addMult * weakenMult * lucienBrandMult * cursedStatusMult * (1 - bossResist) * mod.endMult * (0.95 + Math.random() * 0.10);
   
     const staticGuideCrit = (opts.isPhysSkill && e.shockTimer > 0 && typeof ownedSkills !== 'undefined' && ownedSkills.aurora_lightning && ownedSkills.thunder1) ? 0.15 : 0;
-    const extraCrit = ((typeof opts.bonusCritFn === 'function') ? (opts.bonusCritFn(e) || 0) : 0) + staticGuideCrit;
+    const shadowEdgeCrit = (ownedPassives.shadow_edge || 0) * 0.04;
+    const extraCrit = ((typeof opts.bonusCritFn === 'function') ? (opts.bonusCritFn(e) || 0) : 0) + staticGuideCrit + shadowEdgeCrit;
     const totalCrit = (cs.critRate || 0.05) + (player.bonusCritRate || 0) + extraCrit;
     const isCrit = !opts.noCrit && (Math.random() < Math.min(1.0, totalCrit));
     let isSuperCrit = false;
@@ -197,9 +200,11 @@ function getSkillRawDmg(id, lv, evolved) {
       const crimsonWaveCritDmg = (opts.isCrimsonWave && (e.armorBreakTimer || 0) > 0) ? 0.35 : 0;
       const iceMirrorCritDmg = ((e.freezeTimer || 0) > 0 && (ownedPassives.ice_mirror || 0) > 0) ? (ownedPassives.ice_mirror * 0.06) : 0;
       const focusHitCritDmg = (ownedPassives.focus_hit || 0) * 0.14;
+      const shadowEdgeCritDmg = (ownedPassives.shadow_edge || 0) * 0.08;
+      const assassinateCritDmg = (ownedPassives.assassination || 0) * 0.10;
       const slapstickCritDmg = (((e.windTimer || 0) > 0 || (e.shockTimer || 0) > 0) && (ownedPassives.slapstick_pair || 0) > 0) ? (ownedPassives.slapstick_pair * 0.12) : 0;
       const fnBonusCritDmg = (typeof opts.bonusCritDmgFn === 'function') ? (opts.bonusCritDmgFn(e) || 0) : 0;
-      finalDmg *= ((cs.critDmg || 1.5) + (opts.bonusCritDmg || 0) + crimsonWaveCritDmg + iceMirrorCritDmg + focusHitCritDmg + slapstickCritDmg + fnBonusCritDmg);
+      finalDmg *= ((cs.critDmg || 1.5) + (opts.bonusCritDmg || 0) + crimsonWaveCritDmg + iceMirrorCritDmg + focusHitCritDmg + shadowEdgeCritDmg + assassinateCritDmg + slapstickCritDmg + fnBonusCritDmg);
       const overflow = Math.max(0, totalCrit - 1.0);
       if (overflow > 0 && Math.random() < overflow) {
         isSuperCrit = true;
@@ -286,10 +291,29 @@ function getSkillRawDmg(id, lv, evolved) {
       triggerThunderChain(e, fullResBase);
     }
   
-    if (!opts.isDouble && !opts.isDot && Math.random() < (cs.doubleHitChance || 0)) {
-        hitEnemy(idx, rawDmg * 0.75, { ...opts, isDouble: true, consumeSeal: false });
-        return;
-      }
+        // 【暗殺本能】S+H 雙修技能命中時，4%/Lv 機率召喚緋紅影分身補斬（55% 物理傷，影咒共鳴再 +10% 並必傳暗蝕）
+        const assassinateLv = (typeof ownedPassives !== 'undefined' && ownedPassives.assassination) || 0;
+        if (assassinateLv > 0 && opts.isSHSkill && !opts.isCloneProc && !opts.isDot && e.hp > 0 && (player.cloneAssistIcd || 0) <= 0) {
+          const darkResOn = (typeof saveData !== 'undefined' && saveData.charId === 'naya' && typeof ownedSkills !== 'undefined' && ownedSkills.shadow_clone && ownedSkills.dark_curse);
+          const cloneChance = assassinateLv * 0.04 + (darkResOn ? 0.10 : 0);
+          if (Math.random() < cloneChance) {
+            player.cloneAssistIcd = 0.25;
+            const ang = Math.random() * Math.PI * 2;
+            const sx = e.x + Math.cos(ang) * 42, sy = e.y + Math.sin(ang) * 42;
+            const ex = e.x - Math.cos(ang) * 42, ey = e.y - Math.sin(ang) * 42;
+            slashes.push({ type: 'naya_clone_cut', x1: sx, y1: sy, x2: ex, y2: ey, tx: e.x, ty: e.y, life: 0.24 });
+            const cloneDmg = Math.max(1, rawDmg * 0.55);
+            hitEnemy(idx, cloneDmg, { element: darkResOn ? 'dark' : 'none', isPhysSkill: true, isCloneProc: true, consumeSeal: false });
+            if (darkResOn && e.hp > 0 && (e.darkTimer || 0) <= 0 && (e.darkImmuneTimer || 0) <= 0) {
+              e.darkTimer = 3.0; e.darkDps = 0; e.darkGen = 0; e.darkSpreadLeft = 2; e.darkSpreadCd = 0.80;
+            }
+          }
+        }
+    
+        if (!opts.isDouble && !opts.isDot && Math.random() < (cs.doubleHitChance || 0)) {
+            hitEnemy(idx, rawDmg * 0.75, { ...opts, isDouble: true, consumeSeal: false });
+            return;
+          }
     
       if (isDummyLocked) e.hp = e.maxHp;
            // 【凝影冰心】所有攻擊命中獨立檢定 +6%/級 機率附加【寒氣】
@@ -533,12 +557,18 @@ function getSkillRawDmg(id, lv, evolved) {
       return inRange.reduce((best, cur) => (Math.hypot(cur.x - player.x, cur.y - player.y) < Math.hypot(best.x - player.x, best.y - player.y) ? cur : best), inRange[0]);
     }
 
-    function getVisibleSkillTargets(maxDist) {
+    function isPointInBattleViewport(x, y) {
       const halfWidth = battleViewport.width / 2, halfHeight = battleViewport.height / 2;
-      return enemies.filter(e => {
-        const dx = e.x - player.x, dy = e.y - player.y;
-        return !e.isDead && Math.abs(dx) <= halfWidth && Math.abs(dy) <= halfHeight && Math.hypot(dx, dy) <= maxDist;
-      });
+      return Math.abs(x - player.x) <= halfWidth && Math.abs(y - player.y) <= halfHeight;
+    }
+
+    function isVisibleSkillTarget(enemy) {
+      return !enemy.isDead && isPointInBattleViewport(enemy.x, enemy.y);
+    }
+
+    function getVisibleSkillTargets(maxDist = Infinity) {
+      return enemies.filter(enemy => isVisibleSkillTarget(enemy) &&
+        Math.hypot(enemy.x - player.x, enemy.y - player.y) <= maxDist);
     }
     
     function findNearestEnemy(maxDist) {

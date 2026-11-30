@@ -286,7 +286,7 @@ function maxAllOwnedSandboxSkills() {
         if (id === 'might') player.dmgMult += 0.08;
         if (id === 'crit') player.bonusCritRate += 0.04;
         if (id === 'speedUp') { player.speedMult += 0.07; player.bonusCritRate += 0.02; }
-        if (id === 'nobleFortune') { player.expMult = (player.expMult || 1.0) + 0.06; player.pickupRange = (player.pickupRange || 115) * 1.12; player.seedMult = (player.seedMult || 1.0) + 0.20; }
+        if (id === 'nobleFortune') applyNobleFortuneLevels(1);
         if (id === 'windBoot') player.speedMult += 0.09;
         if (id === 'heal') player.regen += 1.2;
         if (id === 'bronzeBody') { const hpGain = Math.round(player.maxHp * 0.05); player.maxHp += hpGain; player.hp += hpGain; }
@@ -324,12 +324,12 @@ function maxAllOwnedSandboxSkills() {
         if (id === 'might') player.dmgMult -= 0.08;
         if (id === 'crit') player.bonusCritRate -= 0.04;
         if (id === 'speedUp') { player.speedMult -= 0.07; player.bonusCritRate = Math.max(0, (player.bonusCritRate || 0) - 0.02); }
-        if (id === 'nobleFortune') { player.expMult = Math.max(1.0, (player.expMult || 1.0) - 0.06); player.pickupRange = Math.max(115, (player.pickupRange || 115) / 1.12); player.seedMult = Math.max(1.0, (player.seedMult || 1.0) - 0.20); }
         if (id === 'windBoot') player.speedMult -= 0.09;
         if (id === 'heal') player.regen = Math.max(0, player.regen - 1.2);
         if (id === 'bronzeBody') { player.maxHp = Math.max(1, Math.round(player.maxHp / 1.05)); }
       }
       delete ownedPassives[id];
+      if (id === 'nobleFortune') applyNobleFortuneLevels(-lv);
       if (id === 'jineman_survivor') syncBattleSurvivorHealth(lv);
       player.hp = Math.min(player.hp, player.maxHp);
       if (typeof showBanner === 'function') showBanner(`🗑️ 已移除被動技：【${pName}】`);

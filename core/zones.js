@@ -72,14 +72,58 @@ function updateBattleZones(dt, cs, spellBase) {
       z.x = player.x;
       z.y = player.y;
     }
+    if (z.kind === 'naya_smoke') {
+      for (const e of enemies) {
+        if (!e || e.isDead || e.isDummy) continue;
+        if (Math.hypot(e.x - z.x, e.y - z.y) <= z.radius + e.radius) {
+          e.nayaSmokeSlowTimer = 0.25;
+        }
+      }
+    }
     if (z.kind === 'healLight' && Math.hypot(player.x - z.x, player.y - z.y) <= z.radius) {
       const healPct = Math.min(0.020, 0.008 + Math.floor((z.lv - 1) / 2) * 0.003);
       player.hp = Math.min(player.maxHp, player.hp + player.maxHp * healPct * dt);
     }
     if (z.tickTimer <= 0) {
-      z.tickTimer = z.kind === 'holypoly' ? 1.0 : (z.kind === 'maximin_poison_mist' ? 0.33 : (z.kind === 'maximin_petal_vortex' ? 0.25 : 0.5));
+      z.tickTimer = z.kind === 'holypoly' ? 1.0 : ((z.kind === 'maximin_poison_mist' || z.kind === 'naya_smoke' || z.kind === 'naya_thunder_trail') ? 0.33 : (z.kind === 'maximin_petal_vortex' ? 0.25 : (z.kind === 'naya_ice_cone' ? 0.35 : 0.5)));
       if (z.kind === 'dark_pool') {
         damageArea(z.x, z.y, z.radius, 0, Math.PI * 2, z.dmg, 0, { element: 'dark', isDot: true });
+      } else if (z.kind === 'naya_smoke') {
+        const procChance = (z.lv || 1) * 0.06;
+        for (const e of enemies) {
+          if (!e || e.isDead) continue;
+          if (Math.hypot(e.x - z.x, e.y - z.y) <= z.radius + e.radius && Math.random() < procChance) {
+            if (z.smokeElem === 'dark') {
+              if ((e.darkTimer || 0) <= 0 && (e.darkImmuneTimer || 0) <= 0) {
+                e.darkTimer = 3.0; e.darkDps = 0; e.darkGen = 0; e.darkSpreadLeft = 2; e.darkSpreadCd = 0.80;
+              }
+            } else if (typeof applyStatusTagsOnHit === 'function') {
+              applyStatusTagsOnHit(e, [z.smokeElem || 'ice'], spellBase, cs, { isMelee: false });
+            }
+          }
+        }
+      } else if (z.kind === 'naya_ice_cone') {
+        damageArea(z.x, z.y, z.radius, z.angle || 0, z.arc || 1.25, z.dmg, 0, {
+          element: 'ice', isPhysSkill: true, isDot: true,
+          onTargetHit: (e) => {
+            if (typeof applyStatusTagsOnHit === 'function') applyStatusTagsOnHit(e, ['ice'], spellBase, cs, { isMelee: false });
+          }
+        });
+      } else if (z.kind === 'naya_thunder_trail') {
+        const cosA = Math.cos(z.angle || 0), sinA = Math.sin(z.angle || 0);
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          if (!e || e.isDead) continue;
+          const dx = e.x - z.x, dy = e.y - z.y;
+          const along = dx * cosA + dy * sinA;
+          const perp = Math.abs(-dx * sinA + dy * cosA);
+          if (along >= -10 && along <= (z.length || 165) + e.radius && perp <= ((z.width || 70) / 2) + e.radius) {
+            if ((z.shockChance || 0) > 0 && Math.random() < z.shockChance && typeof applyStatusTagsOnHit === 'function') {
+              applyStatusTagsOnHit(e, ['lightning'], spellBase, cs, { isMelee: false });
+            }
+            hitEnemy(i, z.dmg, { element: 'lightning', isPhysSkill: true, isDot: true });
+          }
+        }
       } else if (z.kind === 'maximin_poison_mist') {
         const nowSec = typeof gameTime !== 'undefined' ? gameTime : 0;
         for (let i = enemies.length - 1; i >= 0; i--) {
@@ -103,7 +147,7 @@ function updateBattleZones(dt, cs, spellBase) {
             applyStatusTagsOnHit(e, ['wind'], spellBase, cs, { isMelee: true });
             const hasWindPartner = typeof ownedSkills !== 'undefined' && !!ownedSkills.windblade;
             if (hasWindPartner && hadWind && windRes && !e.isDead && Math.random() < 0.35) {
-              const other = enemies.find(cand => cand !== e && !cand.isDead && Math.hypot(cand.x - e.x, cand.y - e.y) <= 320);
+              const other = enemies.find(cand => cand !== e && isVisibleSkillTarget(cand) && Math.hypot(cand.x - e.x, cand.y - e.y) <= 320);
               if (other) {
                 const a = Math.atan2(other.y - e.y, other.x - e.x);
                 projectiles.push({ type: 'wind', elem: 'wind', isPhysSkill: true, x: e.x, y: e.y, vx: Math.cos(a) * 580, vy: Math.sin(a) * 580, radius: 8, dmg: z.dmg * windRes.burstMult, pierce: 1, life: 0.75, hitSet: new Set([e]) });

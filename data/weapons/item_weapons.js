@@ -72,6 +72,11 @@ const CHAR_WEAPON_START_SKILL_MAP = {
     tachi: 'poison_slash',
     greatsword: 'charge_slash',
     blade: 'wind_wheel'
+  },
+  naya: {
+    dagger: 'sword_qi',
+    dual_blade: 'kunai_throw',
+    axe: 'renga'
   }
 };
 

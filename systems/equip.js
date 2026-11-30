@@ -245,7 +245,7 @@ const EQUIP_TAG_NAMES = {
   all: '全職業通用', heavy: '重鎧系', robe: '法袍系', ninja: '忍服系',
   shield: '盾牌類', knuckle: '指虎類', crystal: '魔導手鐲類',
   longsword: '長劍類', blade: '彎刀類', rapier: '細劍類', tachi: '太刀類', greatsword: '巨劍類',
-  spear: '槍類', polearm: '棍類', dagger: '短劍類', dual_blade: '雙斧類', axe: '戰斧類',
+  spear: '槍類', polearm: '棍類', dagger: '短劍類', dual_blade: '短刀類', axe: '雙斧類',
   whip: '鞭類', flail: '鏈錘類', wand: '魔杖類', staff: '權杖類', mace: '釘錘類'
 };
 
@@ -381,7 +381,7 @@ function craftHighTierEquip(tplId, targetRarity = 'blue') {
 // ==================================================================
 const EQUIP_SUBTYPE_LABELS = {
   longsword: '長劍', blade: '彎刀', rapier: '細劍', tachi: '太刀', greatsword: '巨劍',
-  spear: '槍', polearm: '棍', dagger: '短劍', dual_blade: '雙斧', axe: '戰斧',
+  spear: '槍', polearm: '棍', dagger: '短劍', dual_blade: '短刀', axe: '雙斧',
   whip: '鞭', flail: '鏈錘', wand: '魔杖', staff: '權杖', mace: '釘錘',
   heavy: '重鎧', robe: '法袍', ninja: '忍服',
   shield: '盾牌', knuckle: '指虎', crystal: '魔導手鐲'

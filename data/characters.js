@@ -13,7 +13,8 @@ const ARCHETYPE_RULES = {
 // 全 8 位經典角色台版正統類型與初始數值總表（共 22 筆資料，初始 AGI 皆為 1）
 const CHARACTERS = {
   lucien: {
-    id: 'lucien', name: '路西安．卡爾茲', title: '卡雷德的貴公子', color: '#3b82f6', playable: true,
+    id: 'lucien', name: '路西安．卡爾茲', title: '卡雷德的貴公子', color: '#3b82f6', playable: false,
+    unavailableReason: '維修中',
     defaultVariant: 'longsword',
     equipTags: ['all', 'heavy', 'shield', 'longsword', 'blade', 'rapier'],
     skillTags: ['lucien_unique', 'aurorathrust', 'renga', 'senku', 'enbu', 'fire1', 'thunder1', 'windblade'],
@@ -84,13 +85,19 @@ const CHARACTERS = {
   },
 
   naya: {
-    id: 'naya', name: '娜雅特蕾依', title: '沉默的暗影忍姬', color: '#ef4444', playable: false,
+    id: 'naya', name: '娜雅特蕾依', title: '沉默的暗影忍姬', color: '#ef4444', playable: true,
     defaultVariant: 'dagger',
     equipTags: ['all', 'heavy', 'ninja', 'dagger', 'dual_blade', 'axe'],
+    skillTags: ['naya_unique', 'sword_qi', 'kunai_throw', 'renga', 'shuriken_throw', 'ice1', 'dark_curse', 'thunder1'],
+    resonances: {
+      ice:       { name: '❄️ 寒氣貫刺共鳴', mult: [1.45, 1.65, 1.85], desc: '同時持有【冰彈術】時啟動：貫氣劍式命中【凍結】目標時觸發單體【寒冰穿心刺】爆發' },
+      dark:      { name: '🌑 影咒暗殺共鳴', mult: [1.30, 1.45, 1.60], cloneBonusChance: 0.10, desc: '同時持有【暗咒術】時啟動：分身亂擊與暗咒追擊增傷，暗殺本能影分身追擊率額外 +10% 並必傳【暗蝕】' },
+      lightning: { name: '⚡ 雷牙奔雷共鳴', jumps: 3, chainMult: [0.45, 0.55, 0.65], desc: '同時持有【落雷術】時啟動：雷鳴雙牙命中【感電】目標時引動落雷劈擊與電弧彈跳' }
+    },
     variants: {
-      dagger: { wName: '短劍', archetype: 'S',   initHp: 185, defaultTpl: 'w_rap_1', baseStats: { S: 4, H: 2, I: 1, DEF: 1, MR: 1, DEX: 4, AGI: 1 } },
-      knife:  { wName: '短刀', archetype: 'S+H', initHp: 205, defaultTpl: 'w_rap_1', baseStats: { S: 4, H: 3, I: 1, DEF: 1, MR: 1, DEX: 3, AGI: 1 } },
-      axe:    { wName: '斧頭', archetype: 'H',   initHp: 225, defaultTpl: 'w_bld_1', baseStats: { S: 2, H: 4, I: 1, DEF: 1, MR: 1, DEX: 4, AGI: 1 } }
+      dagger:     { wName: '短劍', archetype: 'S',   initHp: 185, defaultTpl: 'w_dag_0', baseStats: { S: 4, H: 2, I: 1, DEF: 1, MR: 1, DEX: 4, AGI: 1 } },
+      dual_blade: { wName: '短刀', archetype: 'S+H', initHp: 205, defaultTpl: 'w_db_0',  baseStats: { S: 4, H: 3, I: 1, DEF: 1, MR: 1, DEX: 3, AGI: 1 } },
+      axe:        { wName: '雙斧', archetype: 'H',   initHp: 225, defaultTpl: 'w_axe_0', baseStats: { S: 2, H: 4, I: 1, DEF: 1, MR: 1, DEX: 4, AGI: 1 } }
     }
   },
 

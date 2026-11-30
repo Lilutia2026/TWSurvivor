@@ -89,22 +89,49 @@ function updatePlayerProjectiles(dt, cs, spellBase) {
       }
       return true;
     }
-    p.x += p.vx * dt; p.y += p.vy * dt; if ((p.life -= dt) <= 0) return false;
+    if (p.isDirectLock) {
+      p.spin = (p.spin || 0) + dt * 24;
+      if (p.targetObj && !p.targetObj.isDead) {
+        p.targetX = p.targetObj.x;
+        p.targetY = p.targetObj.y;
+      }
+      const dx = p.targetX - p.x, dy = p.targetY - p.y;
+      const dist = Math.hypot(dx, dy);
+      const step = (p.speed || 700) * dt;
+      if (dist <= step + 10 || (p.life -= dt) <= 0) {
+        if (p.targetObj && !p.targetObj.isDead) {
+          const tIdx = enemies.indexOf(p.targetObj);
+          if (tIdx !== -1) {
+            hitEnemy(tIdx, p.dmg, { element: p.elem || 'physical', isPhysSkill: !!p.isPhysSkill, isSHSkill: !!p.isSHSkill });
+          }
+        }
+        return false;
+      }
+      p.x += (dx / dist) * step;
+      p.y += (dy / dist) * step;
+      return true;
+    }
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.type === 'naya_shuriken') p.spin = (p.spin || 0) + dt * 22;
+    if ((p.life -= dt) <= 0) return false;
     const iceCrystal = p.skillId === 'ice3' ? GLOBAL_SKILL_POOL.ice3.iceCrystal : null;
-    if (iceCrystal && (p.orbShootCd -= dt) <= 0 && enemies.length > 0) {
-      p.orbShootCd = iceCrystal.scatterInterval;
-      const t = enemies[Math.floor(Math.random() * enemies.length)];
-      const a = Math.atan2(t.y - p.y, t.x - p.x);
-      const ice1St = ownedSkills.ice1 || { lv: 1, evolved: false };
-      const { scatterDamageMult } = getIceCrystalStats(p.lv || 1, iceCrystal);
-      const ice1Dmg = getSkillRawDmg('ice1', ice1St.lv, ice1St.evolved) * scatterDamageMult;
-      const ice1Pierce = 2 + Math.floor(ice1St.lv / 2);
-      spawnedProjectiles.push({
-        type: 'ice', elem: 'ice', skillId: 'ice1', isBounce: true, speed: 680,
-        x: p.x, y: p.y, vx: Math.cos(a) * 680, vy: Math.sin(a) * 680,
-        radius: 10 * player.areaMult, dmg: ice1Dmg, pierce: ice1Pierce,
-        life: 1.4, hitSet: new Set()
-      });
+    if (iceCrystal && (p.orbShootCd -= dt) <= 0) {
+      const candidates = getVisibleSkillTargets();
+      if (candidates.length) {
+        p.orbShootCd = iceCrystal.scatterInterval;
+        const t = candidates[Math.floor(Math.random() * candidates.length)];
+        const a = Math.atan2(t.y - p.y, t.x - p.x);
+        const ice1St = ownedSkills.ice1 || { lv: 1, evolved: false };
+        const { scatterDamageMult } = getIceCrystalStats(p.lv || 1, iceCrystal);
+        const ice1Dmg = getSkillRawDmg('ice1', ice1St.lv, ice1St.evolved) * scatterDamageMult;
+        const ice1Pierce = 2 + Math.floor(ice1St.lv / 2);
+        spawnedProjectiles.push({
+          type: 'ice', elem: 'ice', skillId: 'ice1', isBounce: true, speed: 680,
+          x: p.x, y: p.y, vx: Math.cos(a) * 680, vy: Math.sin(a) * 680,
+          radius: 10 * player.areaMult, dmg: ice1Dmg, pierce: ice1Pierce,
+          life: 1.4, hitSet: new Set()
+        });
+      }
     }
     if (p.crushCds) {
       for (const [enemyObj, cdVal] of p.crushCds.entries()) {
@@ -128,8 +155,19 @@ function updatePlayerProjectiles(dt, cs, spellBase) {
           if (--p.pierce <= 0) return false;
           continue;
         }
-        const hitDmg = iceCrystal ? (p.dmg * iceCrystal.crushDamageMult) : p.dmg;
-        hitEnemy(j, hitDmg, { element: p.elem || 'none', isPhysSkill: !!p.isPhysSkill });
+        let hitDmg = iceCrystal ? (p.dmg * iceCrystal.crushDamageMult) : p.dmg;
+        if (p.skillId === 'kunai_throw' && p.kunaiHitMap) {
+          const prevHits = p.kunaiHitMap.get(e) || 0;
+          p.kunaiHitMap.set(e, prevHits + 1);
+          const decayTable = [1.0, 0.75, 0.60, 0.50];
+          hitDmg *= decayTable[Math.min(decayTable.length - 1, prevHits)];
+        }
+        hitEnemy(j, hitDmg, {
+          element: p.elem || 'none',
+          isPhysSkill: !!p.isPhysSkill,
+          isSHSkill: !!p.isSHSkill,
+          bonusCritFn: p.baseCritBonus ? () => p.baseCritBonus : undefined
+        });
         if (p.skillId === 'fire3') {
           const orbBoomR = 72 * player.areaMult;
           slashes.push({ type: 'fireboom', x: p.x, y: p.y, range: orbBoomR, arc: Math.PI * 2, life: 0.20 });
@@ -144,7 +182,7 @@ function updatePlayerProjectiles(dt, cs, spellBase) {
           for (let aIdx = 0; aIdx < thunder.arcCount; aIdx++) {
             let firstTarget = null, minFirstD = thunder.firstArcRange;
             for (const cand of enemies) {
-              if (!usedStarts.has(cand) && !cand.isDead) {
+              if (!usedStarts.has(cand) && isVisibleSkillTarget(cand)) {
                 const d = Math.hypot(cand.x - e.x, cand.y - e.y);
                 if (d < minFirstD) { minFirstD = d; firstTarget = cand; }
               }
@@ -166,7 +204,7 @@ function updatePlayerProjectiles(dt, cs, spellBase) {
               next = null;
               let minJumpD = thunder.nextArcRange;
               for (const cand of enemies) {
-                if (!chainVisited.has(cand) && !cand.isDead) {
+                if (!chainVisited.has(cand) && isVisibleSkillTarget(cand)) {
                   const d = Math.hypot(cand.x - cur.x, cand.y - cur.y);
                   if (d < minJumpD) { minJumpD = d; next = cand; }
                 }
@@ -178,7 +216,7 @@ function updatePlayerProjectiles(dt, cs, spellBase) {
         if (p.skillId === 'swallow_spear' && !p.isSwallowSplit && (p.splitCount || 0) > 0) {
           const sCount = p.splitCount;
           const baseAng = Math.atan2(p.vy, p.vx);
-          const nearCands = enemies.filter(cand => cand !== e && !cand.isDead && Math.hypot(cand.x - p.x, cand.y - p.y) <= 320);
+          const nearCands = enemies.filter(cand => cand !== e && isVisibleSkillTarget(cand) && Math.hypot(cand.x - p.x, cand.y - p.y) <= 320);
           nearCands.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
           const subSpd = (p.speed || 650) * 1.05;
           for (let s = 0; s < sCount; s++) {
@@ -199,7 +237,7 @@ function updatePlayerProjectiles(dt, cs, spellBase) {
         if (p.isBounce) {
           let nextE = null, minD = 300;
           for (const cand of enemies) {
-            if (!p.hitSet.has(cand) && !cand.isDead) {
+            if (!p.hitSet.has(cand) && isVisibleSkillTarget(cand)) {
               const d = Math.hypot(cand.x - p.x, cand.y - p.y);
               if (d < minD) { minD = d; nextE = cand; }
             }

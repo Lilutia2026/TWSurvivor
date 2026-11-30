@@ -91,6 +91,24 @@ function draw() {
           ctx.fillStyle = pIdx % 2 === 0 ? '#fbcfe8' : '#a7f3d0';
           ctx.beginPath(); ctx.ellipse(px, py, 7, 3.5, pa, 0, Math.PI * 2); ctx.fill();
         }
+      } else if (z.kind === 'naya_smoke') {
+        const isDark = z.smokeElem === 'dark', isLight = z.smokeElem === 'lightning';
+        ctx.fillStyle = isDark ? 'rgba(88, 28, 135, 0.28)' : (isLight ? 'rgba(168, 85, 247, 0.22)' : 'rgba(56, 189, 248, 0.22)');
+        ctx.strokeStyle = isDark ? 'rgba(192, 132, 252, 0.80)' : (isLight ? 'rgba(250, 204, 21, 0.82)' : 'rgba(125, 211, 252, 0.82)');
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else if (z.kind === 'naya_ice_cone') {
+        const a0 = (z.angle || 0) - (z.arc || 1.25) / 2, a1 = (z.angle || 0) + (z.arc || 1.25) / 2;
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.26)';
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(z.x, z.y); ctx.arc(z.x, z.y, z.radius, a0, a1); ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (z.kind === 'naya_thunder_trail') {
+        ctx.translate(z.x, z.y); ctx.rotate(z.angle || 0);
+        const len = z.length || 165, hw = (z.width || 70) / 2;
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.24)';
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.78)'; ctx.lineWidth = 2;
+        ctx.fillRect(0, -hw, len, hw * 2); ctx.strokeRect(0, -hw, len, hw * 2);
       } else if (z.kind.startsWith('ice')) {
         const floatY = Math.sin(gameTime * 4) * 3;
         ctx.fillStyle = 'rgba(15,23,42,0.42)';
@@ -265,6 +283,23 @@ function draw() {
     ctx.restore();
     return;
   }
+  if (p.type === 'naya_kunai') {
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.vy, p.vx));
+    ctx.fillStyle = '#f43f5e'; ctx.strokeStyle = '#ffe4e6'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-6, -4.5); ctx.lineTo(-2, 0); ctx.lineTo(-6, 4.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  if (p.type === 'naya_shuriken') {
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.spin || 0);
+    ctx.fillStyle = '#e2e8f0'; ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.5;
+    for (let b = 0; b < 4; b++) {
+      ctx.rotate(Math.PI / 2);
+      ctx.beginPath(); ctx.moveTo(0, -2); ctx.lineTo(13, 0); ctx.lineTo(0, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
   const col = p.type === 'fire' ? '#fb923c' : (p.type === 'ice' ? '#38bdf8' : (p.type === 'holy' ? '#fef08a' : '#4ade80'));
   ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2); ctx.fill();
 });
@@ -284,7 +319,10 @@ slashes.forEach(s => {
     const halfW = s.baseW || 16;
     const len = s.range;
     const grad = ctx.createLinearGradient(0, 0, len, 0);
-    if (s.isThunder) {
+    if (s.isNayaCrimson) {
+      grad.addColorStop(0, 'rgba(225, 29, 72, 0.30)');
+      grad.addColorStop(1, 'rgba(254, 205, 211, 0.95)');
+    } else if (s.isThunder) {
       grad.addColorStop(0, s.isOverload ? 'rgba(250, 204, 21, 0.35)' : 'rgba(56, 189, 248, 0.30)');
       grad.addColorStop(1, s.isOverload ? 'rgba(254, 240, 138, 0.95)' : 'rgba(224, 242, 254, 0.95)');
     } else {
@@ -292,7 +330,7 @@ slashes.forEach(s => {
       grad.addColorStop(1, 'rgba(224, 242, 254, 0.92)');
     }
     ctx.fillStyle = grad;
-    ctx.strokeStyle = s.isOverload ? '#fef08a' : '#bae6fd';
+    ctx.strokeStyle = s.isNayaCrimson ? '#fda4af' : (s.isOverload ? '#fef08a' : '#bae6fd');
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(14, -halfW);
@@ -301,15 +339,72 @@ slashes.forEach(s => {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // 65% 處標示尖針 100% 滿額傷害甜區分界線
-    const sweetX = len * 0.65;
-    const sweetW = halfW * (1 - 0.65);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(sweetX, -sweetW);
-    ctx.lineTo(sweetX, sweetW);
-    ctx.stroke();
+    if (!s.isNayaCrimson) {
+      const sweetX = len * 0.65;
+      const sweetW = halfW * (1 - 0.65);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(sweetX, -sweetW);
+      ctx.lineTo(sweetX, sweetW);
+      ctx.stroke();
+    }
+  } else if (s.type === 'naya_pierce_qi') {
+    const maxL = s.maxLife || 0.28;
+    const ratio = Math.max(0, Math.min(1, s.life / maxL));
+    ctx.globalAlpha = ratio;
+    ctx.translate(sx, sy); ctx.rotate(ang);
+    const len = s.length || 320, hw = ((s.width || 56) / 2) * (0.6 + 0.4 * ratio);
+    const grad = ctx.createLinearGradient(0, 0, len, 0);
+    grad.addColorStop(0, 'rgba(225, 29, 72, 0.25)');
+    grad.addColorStop(0.5, 'rgba(244, 63, 94, 0.65)');
+    grad.addColorStop(1, (s.mult || 1) >= 3 ? 'rgba(254, 240, 138, 0.95)' : 'rgba(255, 228, 230, 0.95)');
+    ctx.fillStyle = grad; ctx.fillRect(10, -hw, len - 10, hw * 2);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 * ratio + 1;
+    ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(len, 0); ctx.stroke();
+  } else if (s.type === 'naya_clone_stance') {
+    const maxL = s.maxLife || 0.15;
+    ctx.globalAlpha = Math.max(0, Math.min(1, (s.life / maxL) * 0.78));
+    if (typeof SpriteAnimManager !== 'undefined') {
+      SpriteAnimManager.drawCharacter(ctx, 'naya', s.sx, s.sy + 14, { isMoving: false, dirInfo: player.dirInfo, scale: 0.88 });
+    }
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.75)'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(s.sx, s.sy); ctx.lineTo(s.tx, s.ty); ctx.stroke();
+  } else if (s.type === 'naya_clone_dash' || s.type === 'naya_clone_cut') {
+    const maxL = s.maxLife || 0.25;
+    ctx.globalAlpha = Math.max(0, Math.min(1, s.life / maxL));
+    if (typeof SpriteAnimManager !== 'undefined') {
+      SpriteAnimManager.drawCharacter(ctx, 'naya', s.x2, s.y2 + 14, { isMoving: false, dirInfo: player.dirInfo, scale: 0.88 });
+    }
+    ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+  } else if (s.type === 'naya_thunder_x') {
+    const maxL = s.maxLife || 0.20;
+    const prog = 1 - Math.max(0, Math.min(1, s.life / maxL));
+    ctx.globalAlpha = Math.max(0, Math.min(1, s.life / maxL));
+    const arcSpan = s.arc || 1.85, dir = s.dir || -1;
+    const startA = ang - dir * (arcSpan / 2);
+    const curA = startA + dir * arcSpan * Math.min(1, prog * 1.35);
+    ctx.fillStyle = 'rgba(168, 85, 247, 0.28)'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.arc(sx, sy, s.range, Math.min(startA, curA), Math.max(startA, curA)); ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else if (s.type === 'naya_thunder_crescent') {
+    const maxL = s.maxLife || 0.26;
+    const ratio = Math.max(0, Math.min(1, s.life / maxL));
+    const prog = 1 - ratio;
+    ctx.globalAlpha = ratio;
+    ctx.translate(sx, sy); ctx.rotate(ang);
+    const curX = (s.length || 165) * prog, hw = (s.width || 95) / 2;
+    ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 10 * ratio + 2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(curX - hw * 0.4, 0, hw, -Math.PI * 0.45, Math.PI * 0.45); ctx.stroke();
+    ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 4 * ratio + 1;
+    ctx.beginPath(); ctx.arc(curX - hw * 0.4, 0, hw, -Math.PI * 0.45, Math.PI * 0.45); ctx.stroke();
+  } else if (s.type === 'naya_wood_decoy') {
+    const maxL = s.maxLife || 0.65;
+    ctx.globalAlpha = Math.max(0, Math.min(1, s.life / maxL));
+    ctx.fillStyle = '#92400e'; ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = 2;
+    ctx.fillRect(sx - 8, sy - 12, 16, 24); ctx.strokeRect(sx - 8, sy - 12, 16, 24);
   } else if (s.type === 'senku_pillars') {
     const maxLife = s.maxLife || 0.32;
     ctx.globalAlpha = Math.max(0, Math.min(1, s.life / maxLife));

@@ -115,13 +115,14 @@ function triggerMaximinSkill(id, st, sk, rawDmg, cdFactor, areaFactor, spellBase
   const slapstickAreaMult = 1 + ((typeof ownedPassives !== 'undefined' && ownedPassives.slapstick_pair) || 0) * 0.06;
   const effArea = areaFactor * slapstickAreaMult;
 
-  // 1. 太刀起手【毒斬】：極光刺級窄圓錐突刺（40%）＋新月橫斬（60%），暗元素掛載【暗蝕】
-  if (id === 'poison_slash') {
+   // 1. 太刀起手【毒斬】：極光刺級窄圓錐突刺（40%）＋新月橫斬（60%），暗元素掛載【暗蝕】
+   if (id === 'poison_slash') {
     const scaleBonus = (st.lv >= 6 ? 1.21 : (st.lv >= 3 ? 1.10 : 1.0));
     const thrustRange = 215 * scaleBonus * effArea;
     const slashRange = 138 * scaleBonus * effArea;
-    const target = findTargetEnemy(thrustRange + 190, tMode);
-    const aim = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facingAngle;
+    const target = findTargetEnemy(thrustRange + 60, tMode, getVisibleSkillTargets(thrustRange + 60));
+    if (!target) { sk.timer = 0; return true; }
+    const aim = Math.atan2(target.y - player.y, target.x - player.x);
     const poisonCs = st.lv >= 5 ? { ...cs, statusChanceBonus: (cs.statusChanceBonus || 0) + 0.10 } : cs;
     const extraCd = st.lv >= 8 ? 0.87 : (st.lv >= 6 ? 0.91 : (st.lv >= 3 ? 0.95 : 1.0));
 
@@ -148,8 +149,9 @@ function triggerMaximinSkill(id, st, sk, rawDmg, cdFactor, areaFactor, spellBase
   if (id === 'poison_slash_evo') {
     const thrustRange = 235 * effArea;
     const slashRange = 158 * effArea;
-    const target = findTargetEnemy(thrustRange + 210, tMode);
-    const aim = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facingAngle;
+    const target = findTargetEnemy(thrustRange + 60, tMode, getVisibleSkillTargets(thrustRange + 60));
+    if (!target) { sk.timer = 0; return true; }
+    const aim = Math.atan2(target.y - player.y, target.x - player.x);
     const hasDarkPartner = typeof ownedSkills !== 'undefined' && !!ownedSkills.dark_curse;
     const darkRes = (hasDarkPartner && typeof getResonanceParams === 'function') ? getResonanceParams('dark') : null;
     const mistMult = (0.25 + st.lv * 0.10) * (darkRes ? darkRes.mult : 1.0);
@@ -244,16 +246,15 @@ function triggerMaximinSkill(id, st, sk, rawDmg, cdFactor, areaFactor, spellBase
     return true;
   }
 
-  // 5. 彎刀起手【風輪斬】：向前推進的高速旋轉青風飛輪切割路徑敵群（LV.4 3段、LV.7 4段）
-
-  // 5. 彎刀起手【風輪斬】：向前推進的高速旋轉青風飛輪切割路徑敵群（LV.4 3段、LV.7 4段）
-  if (id === 'wind_wheel') {
-    const wheels = st.lv >= 7 ? 4 : (st.lv >= 4 ? 3 : 2);
-    const wheelR = 62 * (st.lv >= 6 ? 1.25 : (st.lv >= 3 ? 1.12 : 1.0)) * effArea;
-    const travelDist = 145 * effArea;
-    const target = findTargetEnemy(travelDist + 180, tMode);
-    const aim = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facingAngle;
-    const extraCd = st.lv >= 8 ? 0.87 : (st.lv >= 6 ? 0.91 : (st.lv >= 3 ? 0.95 : 1.0));
+    // 5. 彎刀起手【風輪斬】：向前推進的高速旋轉青風飛輪切割路徑敵群（LV.4 3段、LV.7 4段）
+    if (id === 'wind_wheel') {
+      const wheels = st.lv >= 7 ? 4 : (st.lv >= 4 ? 3 : 2);
+      const wheelR = 62 * (st.lv >= 6 ? 1.25 : (st.lv >= 3 ? 1.12 : 1.0)) * effArea;
+      const travelDist = 145 * effArea;
+      const target = findTargetEnemy(travelDist + wheelR, tMode, getVisibleSkillTargets(travelDist + wheelR));
+      if (!target) { sk.timer = 0; return true; }
+      const aim = Math.atan2(target.y - player.y, target.x - player.x); 
+      const extraCd = st.lv >= 8 ? 0.87 : (st.lv >= 6 ? 0.91 : (st.lv >= 3 ? 0.95 : 1.0));
 
     for (let w = 0; w < wheels; w++) {
       const execWheel = () => {
@@ -274,9 +275,10 @@ function triggerMaximinSkill(id, st, sk, rawDmg, cdFactor, areaFactor, spellBase
     return true;
   }
 
-    // 6. 彎刀一轉超武【氣漩飛花】：0.00s ➔ 0.10s ➔ 0.20s ➔ 0.30s 四段高速櫻青花刃連斬
-    if (id === 'petal_vortex') {
+       // 6. 彎刀一轉超武【氣漩飛花】：0.00s ➔ 0.10s ➔ 0.20s ➔ 0.30s 四段高速櫻青花刃連斬
+       if (id === 'petal_vortex') {
         const slashR = (145 + st.lv * 16) * effArea;
+        if (!findTargetEnemy(slashR + 30, tMode, getVisibleSkillTargets(slashR + 30))) { sk.timer = 0; return true; }
         const hasWindPartner = typeof ownedSkills !== 'undefined' && !!ownedSkills.windblade;
         const windRes = (hasWindPartner && typeof getResonanceParams === 'function') ? getResonanceParams('wind') : null;
     
@@ -291,7 +293,7 @@ function triggerMaximinSkill(id, st, sk, rawDmg, cdFactor, areaFactor, spellBase
                 const hadWind = (e.windTimer || 0) > 0;
                 applyStatusTagsOnHit(e, ['wind'], spellBase, cs, { isMelee: true });
                 if (hadWind && windRes && !e.isDead && Math.random() < 0.35) {
-                  const other = enemies.find(cand => cand !== e && !cand.isDead && Math.hypot(cand.x - e.x, cand.y - e.y) <= 320);
+                  const other = enemies.find(cand => cand !== e && isVisibleSkillTarget(cand) && Math.hypot(cand.x - e.x, cand.y - e.y) <= 320);
                   if (other) {
                     const a = Math.atan2(other.y - e.y, other.x - e.x);
                     projectiles.push({ type: 'wind', elem: 'wind', isPhysSkill: true, x: e.x, y: e.y, vx: Math.cos(a) * 580, vy: Math.sin(a) * 580, radius: 8, dmg: rawDmg * windRes.burstMult, pierce: 1, life: 0.75, hitSet: new Set([e]) });
@@ -307,11 +309,12 @@ function triggerMaximinSkill(id, st, sk, rawDmg, cdFactor, areaFactor, spellBase
         return true;
       }
     
-  // 7. 二轉預留超武（青龍怒哮 / 米斯特拉爾魔劍解放 / 暴風之眼）
-  if (id === 'azure_dragon' || id === 'mistral_blade' || id === 'eye_of_storm') {
-    const r = (id === 'azure_dragon' ? 240 : 185) * effArea;
-    const elem = id === 'mistral_blade' ? 'dark' : 'wind';
-    slashes.push({ type: 'boris_earth_circle', x: player.x, y: player.y, range: r, arc: Math.PI * 2, life: 0.30, maxLife: 0.30 });
+    // 7. 二轉預留超武（青龍怒哮 / 米斯特拉爾魔劍解放 / 暴風之眼）
+    if (id === 'azure_dragon' || id === 'mistral_blade' || id === 'eye_of_storm') {
+      const r = (id === 'azure_dragon' ? 240 : 185) * effArea;
+      if (!findTargetEnemy(r + 30, tMode, getVisibleSkillTargets(r + 30))) { sk.timer = 0; return true; }
+      const elem = id === 'mistral_blade' ? 'dark' : 'wind';
+      slashes.push({ type: 'boris_earth_circle', x: player.x, y: player.y, range: r, arc: Math.PI * 2, life: 0.30, maxLife: 0.30 }); 
     damageArea(player.x, player.y, r, 0, Math.PI * 2, rawDmg, 16, {
     element: elem, isPhysSkill: true,
     onTargetHit: (e) => applyStatusTagsOnHit(e, [elem], spellBase, cs, { isMelee: true })

@@ -34,6 +34,7 @@ function updateEnemies(dt, isSandbox, cs, spellBase, physRedMult) {
     if (e.shockTimer > 0) e.shockTimer -= dt;      if (e.armorBreakTimer > 0) e.armorBreakTimer -= dt;
     if ((e.swordBrandTimer || 0) > 0) e.swordBrandTimer -= dt;
     if ((e.windUnbalanceTimer || 0) > 0) e.windUnbalanceTimer -= dt;
+    if ((e.nayaSmokeSlowTimer || 0) > 0) e.nayaSmokeSlowTimer -= dt;
     if (e.holySealTimer > 0 && (e.holySealTimer -= dt) <= 0) { e.holySealTimer = 0; e.holySeal = 0; }
     if (e.hitFlash > 0) e.hitFlash -= dt;
 
@@ -104,7 +105,8 @@ function updateEnemies(dt, isSandbox, cs, spellBase, physRedMult) {
     }
 
     const baseSpd = (e.isDummy && isSandbox && SANDBOX_STATE.dummyAttack) ? 95 : e.speed;
-    const spd = baseSpd * (typeof getEnemySpeedFactor === 'function' ? getEnemySpeedFactor(e) : 1);
+    const smokeSlowMult = (e.nayaSmokeSlowTimer || 0) > 0 ? 0.80 : 1.0;
+    const spd = baseSpd * (typeof getEnemySpeedFactor === 'function' ? getEnemySpeedFactor(e) : 1) * smokeSlowMult;
     const ang = Math.atan2(player.y - e.y, player.x - e.x);
     e.x += Math.cos(ang) * spd * dt; e.y += Math.sin(ang) * spd * dt;
 
@@ -122,6 +124,20 @@ function updateEnemies(dt, isSandbox, cs, spellBase, physRedMult) {
           const abs = Math.min(player.shield, taken);
           player.shield -= abs; taken -= abs;
           if (taken <= 0) damageTexts.push({ x: player.x, y: player.y - 34, txt: `🛡️格擋`, color: '#38bdf8', life: 0.45 });
+        }
+        if (taken > 0) {
+          const leafLv = (typeof ownedPassives !== 'undefined' && ownedPassives.leaf_ninja) || 0;
+          if (leafLv > 0 && (player.leafSubstituteCd || 0) <= 0 && (taken >= player.maxHp * 0.15 || player.hp - taken <= 0)) {
+            player.leafSubstituteCd = Math.max(15, 30 - (leafLv - 1) * 3);
+            player.cloakInvuln = Math.max(player.cloakInvuln || 0, 1.5);
+            const oldX = player.x, oldY = player.y;
+            const escapeAng = Math.atan2(player.y - e.y, player.x - e.x) + (Math.random() - 0.5) * 0.8;
+            player.x += Math.cos(escapeAng) * 75;
+            player.y += Math.sin(escapeAng) * 75;
+            slashes.push({ type: 'naya_wood_decoy', x: oldX, y: oldY, life: 0.65, maxLife: 0.65 });
+            damageTexts.push({ x: player.x, y: player.y - 36, txt: '🪵替身術！', color: '#4ade80', fontSize: 14, life: 0.75 });
+            taken = 0;
+          }
         }
         if (taken > 0) {
           player.hp -= taken;

@@ -61,6 +61,11 @@ function syncBattleSurvivorHealth(previousLevel) {
   syncBattleHealthHud();
 }
 
+function applyNobleFortuneLevels(levelDelta) {
+  player.expMult += 0.08 * levelDelta;
+  player.seedMult += 0.15 * levelDelta;
+}
+
 // 計算實際冷卻倍率（套用全域冷卻縮減 65% 硬上限，最低保留 0.35x 冷卻）
 function getEffectiveCdMult(extraFactor = 1.0) {
   return Math.max(0.35, player.cdMult * extraFactor);
@@ -184,6 +189,8 @@ function update(dt) {
   if (player.crimsonHeartIcd > 0) player.crimsonHeartIcd -= dt;
   if (player.boyHeadIcd > 0) player.boyHeadIcd -= dt;
   if (player.cloakInvuln > 0) player.cloakInvuln -= dt;
+  if (player.cloneAssistIcd > 0) player.cloneAssistIcd -= dt;
+  if (player.leafSubstituteCd > 0) player.leafSubstituteCd -= dt;
 
   // 🌑 暗蝕疫病：世代衰減（第0代 3.0s/傳2次 ➔ 第1代 1.5s/傳1次 ➔ 第2代 1.0s/不傳）與 70px 貼身接觸傳染
   for (const e of enemies) {
@@ -249,24 +256,47 @@ function update(dt) {
      }
    }
  
-  const provokeLv = (typeof ownedPassives !== 'undefined' && ownedPassives.provoke) || 0;
-  if (provokeLv > 0 && !victoryVacuumActive && enemies.length > 0) {
-    player.provokeTimer = (player.provokeTimer || 0) - dt;
-    if (player.provokeTimer <= 0) {
-      player.provokeTimer = 0.33;
-      const pRad = (130 + provokeLv * 15) * (player.areaMult || 1.0);
-      const pChance = provokeLv * 0.06;
-      const durMult = (typeof getDerivedCombatStats === 'function' ? getDerivedCombatStats().statusDurMult : 1.0) || 1.0;
-      for (let i = 0; i < enemies.length; i++) {
-        const e = enemies[i];
-        if (!e || e.isDead || (e.statusImmuneTimer || 0) > 0) continue;
-        if (Math.hypot(e.x - player.x, e.y - player.y) <= pRad + e.radius && Math.random() < pChance) {
-          e.armorBreakTimer = Math.max(e.armorBreakTimer || 0, 3.0 * durMult);
-        }
-      }
-    }
-  }
-
+   const provokeLv = (typeof ownedPassives !== 'undefined' && ownedPassives.provoke) || 0;
+   if (provokeLv > 0 && !victoryVacuumActive && enemies.length > 0) {
+     player.provokeTimer = (player.provokeTimer || 0) - dt;
+     if (player.provokeTimer <= 0) {
+       player.provokeTimer = 0.33;
+       const pRad = (130 + provokeLv * 15) * (player.areaMult || 1.0);
+       const pChance = provokeLv * 0.06;
+       const durMult = (typeof getDerivedCombatStats === 'function' ? getDerivedCombatStats().statusDurMult : 1.0) || 1.0;
+       for (let i = 0; i < enemies.length; i++) {
+         const e = enemies[i];
+         if (!e || e.isDead || (e.statusImmuneTimer || 0) > 0) continue;
+         if (Math.hypot(e.x - player.x, e.y - player.y) <= pRad + e.radius && Math.random() < pChance) {
+           e.armorBreakTimer = Math.max(e.armorBreakTimer || 0, 3.0 * durMult);
+         }
+       }
+     }
+   }
+ 
+   // 【煙幕】定期鎖定畫面內一名敵人投擲 3.0s 屬性煙幕（短劍寒氣／短刀暗蝕／雙斧感電）
+   const smokeLv = (typeof ownedPassives !== 'undefined' && ownedPassives.smoke_screen) || 0;
+   if (smokeLv > 0 && !victoryVacuumActive && enemies.length > 0) {
+     player.smokeTimer = (player.smokeTimer || 0) - dt;
+     if (player.smokeTimer <= 0) {
+       const target = typeof findTargetEnemy === 'function' ? findTargetEnemy(650, 'nearest', getVisibleSkillTargets(650)) : null;
+       if (target) {
+         player.smokeTimer = Math.max(2.5, 4.5 - (smokeLv - 1) * 0.3);
+         const w = (typeof saveData !== 'undefined' && saveData.equip) ? saveData.equip.weapon : null;
+         const wType = w ? (w.subType || w.type || 'dagger') : 'dagger';
+         const smokeElem = wType === 'axe' ? 'lightning' : (wType === 'dual_blade' ? 'dark' : 'ice');
+         const tStepArea = 1 + ((ownedPassives.thunder_step || 0) * 0.05);
+         zones.push({
+           kind: 'naya_smoke', x: target.x, y: target.y,
+           radius: 150 * (player.areaMult || 1.0) * tStepArea,
+           life: 3.0, tickTimer: 0.33, smokeElem, lv: smokeLv
+         });
+       } else {
+         player.smokeTimer = 0.25;
+       }
+     }
+   }
+ 
   const isSandbox = typeof SANDBOX_STATE !== 'undefined' && SANDBOX_STATE.active;
   if (isSandbox) {
     if (typeof tickSandboxDps === 'function') tickSandboxDps(dt);

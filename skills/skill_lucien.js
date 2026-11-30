@@ -23,44 +23,7 @@ const LUCIEN_PASSIVES = {
 };
 
 const LUCIEN_SKILLS = {
-  // === 物理劍刀基礎主動池（全劍可選，昇華依武器型態鎖定） ===
-  aurorathrust: {
-    name: '極光刺刃', icon: '🗡️', evoName: '極光雷閃刺', evoIcon: '⚡',
-    reqChar: ['lucien'], skillTags: ['sword_art'], reqWeaponTypes: ['rapier', 'blade', 'longsword'],
-    type: 'physical', element: 'physical', statusTags: [], statTags: ['S'], behaviorTags: ['melee', 'aoe'], maxLv: 8,
-    baseDmg: 28, perLv: 10, baseCd: 0.75, canEvolve: true, reqPassive: 'fastsword', evoSkillId: 'aurora_lightning', disableWhenEvo: true,
-    evoDesc: '【劍技・物理・雷・S・近戰・範圍】瞬間刺出 3 道交錯極光雷閃錐光，累計命中觸發【雷電超載】延長距離並放大暴擊傷害。',
-    desc: '【劍技・物理・S・近戰・範圍】向前方突刺出窄圓錐極光劍芒，劍尖末端（65% 射程外）造成 100% 傷害，前端造成 70% 傷害。'
-  },
-  renga: {
-    name: '連牙斬', icon: '⚔️', evoName: '烈焰連牙斬', evoIcon: '🔥',
-    skillTags: ['renga'], reqWeaponTypes: ['rapier', 'blade', 'longsword', 'tachi', 'greatsword', 'dagger', 'dual_blade', 'axe'],
-    type: 'physical', element: 'physical', statusTags: [], statTags: ['H'], behaviorTags: ['melee', 'aoe'], maxLv: 8,
-    baseDmg: 24, perLv: 8, baseCd: 1.30, canEvolve: true, reqPassive: 'guard', evoSkillId: 'renga_fire',
-    evoByChar: {
-      boris: { reqPassive: 'dark_weaken', evoSkillId: 'shadow_sword', evoName: '殘影劍式', evoIcon: '👥' }
-    },
-    disableWhenEvo: true,
-    evoDesc: '【刀技・物理・火・H・近戰・範圍】前方大扇形 4 連狂暴烈焰劈砍，高機率引爆火花並附加【劍傷灼印】放大物理連斬傷害。',
-    desc: '【刀技・物理・H・近戰・範圍】高速揮刀連續劈砍前方扇形敵群，LV.4 升級為 3 連斬。'
-  },
-  senku: {
-    name: '閃空烈破', icon: '🌙', evoName: '閃空翔烈破', evoIcon: '🌪️',
-    skillTags: ['senku'], reqWeaponTypes: ['rapier', 'blade', 'longsword'],
-    type: 'physical', element: 'physical', statusTags: [], statTags: ['S', 'H'], behaviorTags: ['ranged', 'projectile'], maxLv: 8,
-    baseDmg: 25, perLv: 9, baseCd: 1.15, canEvolve: true, reqPassive: 'dualMastery', evoSkillId: 'senku_wind', disableWhenEvo: true,
-    evoDesc: '【劍技・物理・風・S+H・遠程・範圍】向前方扇形轟出多道金白色衝擊光柱，每 3 次施放捲起 2.0s【真空風渦】聚怪並擴寬光柱。',
-    desc: '【劍技・物理・S+H・遠程・射彈】揮劍斬出高速穿透新月劍氣投射物貫穿直線敵群，LV.8 雙發齊射。'
-  },
-  enbu: {
-    name: '圓月斬', icon: '🌀',
-    skillTags: ['enbu'], reqWeaponTypes: ['rapier', 'blade', 'longsword', 'tachi', 'greatsword'],
-    type: 'physical', element: 'physical', statusTags: [], statTags: ['H'], behaviorTags: ['melee', 'aoe'], maxLv: 8,
-    baseDmg: 20, perLv: 7, baseCd: 1.45, canEvolve: false,
-    desc: '【刀技・物理・H・近戰・範圍】以自身為中心 360° 迴旋揮斬橫掃周身敵群。'
-  },
-
-    // === 路西安一轉元素昇華（每局依武器選定一條路線，持有對應元素法術才啟動共鳴） ===
+  // === 路西安一轉元素昇華（每局依武器選定一條路線，持有對應元素法術才啟動共鳴） ===
     aurora_lightning: {
       name: '極光雷閃刺', icon: '⚡', reqChar: ['lucien'], skillTags: ['sword_art'], reqWeaponTypes: ['rapier'],
       isSuperWeapon: true, evoFrom: 'aurorathrust', resonancePartner: 'thunder1',
@@ -84,15 +47,7 @@ const LUCIEN_SKILLS = {
       baseDmg: 56, perLv: 19, baseCd: 1.25, canEvolve: false,
       resonanceDesc: '需同時持有【🍃 龍捲刃術】啟動：命中【鎌鼬】目標觸發【氣流撕裂】，延長鎌鼬時間並追加微幅風壓切割。',
       desc: '【劍技・物理・風・S+H・遠程・範圍】向前方遠距離轟出多道金白色衝擊光柱，每 3 次施放捲起 2.0s【真空風渦】與 1.0s 失衡。'
-    }, 
-
-  // === 跨角色共用元素法術（common_elem） ===
-  windblade: {
-    name: '龍捲刃術', icon: '🍃', skillTags: ['common_elem'], reqWeaponTypes: ['longsword', 'blade', 'rapier', 'tachi', 'greatsword'],
-    type: 'magic', element: 'wind', statusTags: ['wind'], statTags: ['INT'], behaviorTags: ['ranged', 'projectile'], maxLv: 10,
-    baseDmg: 21, perLv: 6, baseCd: 1.15, canEvolve: false,
-    desc: '【風系魔法・魔法・INT・遠程・射彈】凝聚疾風魔力發射高速穿透風刃，機率附加【鎌鼬】。'
-  }
+    }
 };
 
 CHAR_SKILL_REGISTRY.lucien = { passives: LUCIEN_PASSIVES, skills: LUCIEN_SKILLS };

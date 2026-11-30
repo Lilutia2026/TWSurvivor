@@ -645,7 +645,7 @@ function openTownCardPoolModal() {
     const actPool = typeof getActiveSkillPool === 'function' ? getActiveSkillPool() : {};
     const pasPool = typeof getActivePassivePool === 'function' ? getActivePassivePool() : {};
     const w = saveData?.equip?.weapon;
-    const wTypeNames = { longsword: '長劍', blade: '彎刀', rapier: '細劍', tachi: '太刀', greatsword: '巨劍', spear: '槍', polearm: '棍', dagger: '短劍', dual_blade: '雙斧', axe: '戰斧', whip: '鞭', flail: '鏈錘', wand: '魔杖', staff: '權杖', mace: '釘錘' };
+    const wTypeNames = typeof EQUIP_TYPE_NAMES !== 'undefined' ? EQUIP_TYPE_NAMES : {};
     const rawType = w ? (w.subType || w.type) : '';
     const typeLabel = wTypeNames[rawType] || rawType || '未知';
     const wName = w ? `${w.name} (${typeLabel}${w.wandElem ? '・' + w.wandElem : ''})` : '徒手';
@@ -741,10 +741,9 @@ function renderPaperDoll() {
     const atlas = SpriteAnimManager.ensureLoaded(charId);
     if (!canvas || !pose || !atlas) return;
     const ctx = canvas.getContext('2d');
-    const { dirInfo, previewPose, frames } = pose;
+    const { dirInfo, frames } = pose;
     const scale = Math.min(canvas.width * .58 / Math.max(...frames.map(f => f.w)),
         canvas.height * .74 / Math.max(...frames.map(f => f.h)));
-    const bottom = Math.max(...frames.map(f => f.ay + f.h)) * scale;
     const floorY = canvas.height * .88;
     const center = canvas.width / 2;
     const animationState = {};
@@ -763,8 +762,8 @@ function renderPaperDoll() {
         ctx.fillStyle = '#73518a32';
         ctx.fill();
         ctx.stroke();
-        SpriteAnimManager.drawCharacter(ctx, charId, center, floorY - bottom, {
-            dirInfo, previewPose, footSink: 0, scale, animationState, timeSec: reducedMotion ? 0 : now / 1000
+        SpriteAnimManager.drawCharacter(ctx, charId, center, floorY, {
+            dirInfo, scale, animationState, timeSec: reducedMotion ? 0 : now / 1000
         });
         if (!reducedMotion && frames.length > 1) requestAnimationFrame(draw);
     };
